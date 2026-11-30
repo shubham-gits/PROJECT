@@ -26,7 +26,7 @@
 
 ### Reproduce the checkpoint
 
-Run these commands from the project root with Node.js 22 or later.
+Run these commands from the project root with a Node.js version supported by `package.json`.
 
     npm ci
     npm run build
@@ -34,6 +34,26 @@ Run these commands from the project root with Node.js 22 or later.
 
 Open the local URL printed by Next.js. The home page should display Volunteer Scheduling. For development, run npm run dev instead.
 
+## 5. Integrate Tailwind CSS
+
+Added Tailwind CSS 4 through PostCSS and used it for spacing and typography on the starter page. Verified that the production build succeeds and serves the compiled utility styles.
+
+## 6. Set up shadcn/ui
+
+Initialized shadcn/ui with the neutral Radix Nova preset. Verified that the production build compiles the theme and that the CLI resolves the expected component path.
+
+## 7. Set up Vitest
+
+Added Vitest and verified the shared class-merging helper with `npm test`. The production build passed.
+
+## 8. Set up Zod
+
+Added Zod 4 and verified strict validation with a smoke check. The existing test suite and production build passed.
+
+## 9. Add the PostgreSQL client
+
+Added Postgres.js and verified client initialization and shutdown with the blueprint’s pool settings. The test suite and production build passed.
+
 ## Next checkpoint
 
-Add Tailwind CSS and verify that the starter page can use it.
+Add bcryptjs.

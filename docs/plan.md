@@ -1,8 +1,25 @@
 # Plan
 
-Answer each of these, in your own words.
+## Build order so far
 
-- How did you break the work into sessions?
-- What order did you build in, and why that order?
-- What did you estimate versus what it actually took?
-- What did you cut when you ran short?
+1. Reviewed the assignment and blueprint first. I clarified where the scheduling rules are enforced and how two concurrent signups compete for the last spot.
+2. Built the minimal Next.js app and verified that the production build served the home page. That gave me a working baseline before adding tooling.
+3. Added Tailwind and shadcn/ui, then Vitest, Zod and Postgres.js. I verified the UI tooling and test runner, checked strict input validation, and initialized the database client with a placeholder URL. Live database connectivity and the integration tests are still pending.
+
+## Working budget
+
+The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.
+
+| Work | Budget allocation | Actual time |
+| --- | ---: | --- |
+| Blueprint review, scaffold and initial tooling | 2 h | Untracked |
+| Finish Phase 0, verify connectivity and build the first database migrations | 2 h | Pending |
+| Authentication, roles, programs, memberships and shift management | 2 h | Pending |
+| Signup, cancellation, closure, timeline and real PostgreSQL rule tests | 2 h | Pending |
+| Shift discovery, recurring schedules, CSV export, alerts and dashboard | 2.5 h | Pending |
+| Seed data, deployment verification and submission | 1.5 h | Pending |
+| **Total planned** | **12 h** | |
+
+## Scope decisions
+
+All ten required goals are still in scope. Stretch goals are deferred. If a session overruns, I will simplify presentation first and record any incomplete requirement in SUBMISSION.md.
