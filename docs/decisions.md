@@ -11,13 +11,13 @@ I chose to run the scheduling integrity tests with Vitest against a disposable P
 
 Preventing overbooking depends on PostgreSQL row locks and transaction behavior. Preventing overlapping signups depends on a PostgreSQL exclusion constraint. The integration tests need real migrations and separate connections to verify both behaviors. That adds a database setup step locally and in CI.
 
-The integration tests are planned. The current Vitest test covers the shared UI utility.
+The integration tests are planned. The current Vitest suite covers the shared UI utility, clock and error responses.
 
-## Decision 2
+## Decision 2 · Bundle Supabase’s public root CA
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+I first tried Node’s default certificate store. It could not verify the certificate chain for either pooler. I supplied Supabase’s published root CA and confirmed that both poolers passed a read-only connection check with certificate verification enabled.
+
+I bundled the public CA with the shared database client so the app can verify Supabase’s certificates consistently across environments. I’ll need to refresh the bundled certificate when Supabase rotates its root CA.
 
 ## Decision 3
 

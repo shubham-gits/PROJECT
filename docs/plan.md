@@ -4,7 +4,8 @@
 
 1. Reviewed the assignment and blueprint first. I clarified where the scheduling rules are enforced and how two concurrent signups compete for the last spot.
 2. Built the minimal Next.js app and verified that the production build served the home page. That gave me a working baseline before adding tooling.
-3. Added Tailwind and shadcn/ui, then Vitest, Zod and Postgres.js. I verified the UI tooling and test runner, checked strict input validation, and initialized the database client with a placeholder URL. Live database connectivity and the integration tests are still pending.
+3. Added Tailwind and shadcn/ui, then Vitest, Zod and Postgres.js. I verified the UI tooling and test runner, checked strict input validation, and initialized the database client with a placeholder URL.
+4. Added the password-hashing and session-signing dependencies and the environment template. I verified both Supabase poolers over TLS and implemented the shared database client, clock and error response helper. The scheduling integration tests are still planned.
 
 ## Working budget
 

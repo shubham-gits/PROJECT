@@ -54,6 +54,42 @@ Added Zod 4 and verified strict validation with a smoke check. The existing test
 
 Added Postgres.js and verified client initialization and shutdown with the blueprint’s pool settings. The test suite and production build passed.
 
+## 10. Add bcryptjs
+
+I added bcryptjs for password hashing and verified the blueprint’s cost of 12 with a smoke check. The test suite and production build passed.
+
+## 11. Add jose for signed sessions
+
+I added `jose` for signed sessions and verified token signing and signature checks with a smoke test. The test suite and production build passed.
+
+## 12. Add the environment variable template
+
+I added the environment template and verified that Node can parse all four settings. The credential fields are blank in the template.
+
+## 13. Verify both Supabase poolers
+
+I verified both Supabase poolers with a read-only `SELECT 1` over verified TLS using Supabase’s root CA.
+
+## 14. Implement the shared database module
+
+I added the shared database client and transaction helper. I verified concurrent reads and rollback recovery against the Supabase transaction pooler. The test suite and production build passed.
+
+## 15. Add the shared clock
+
+I added a shared clock and verified that tests can set and advance the time. The test suite and production build passed.
+
+## 16. Add shared error handling
+
+I added shared error codes and HTTP response handling. I tested a scheduling conflict, field-level validation errors, and the generic response for unexpected failures.
+
+## 17. Add the database health endpoint
+
+I added `GET /api/health` and verified that it queries Supabase and returns the deployment commit when available. I also checked that invalid database configuration returns a generic error and request ID.
+
+## 18. Configure GitHub Actions CI
+
+I configured GitHub Actions to provision PostgreSQL 16 and run lint, type checking, and tests. All local checks passed.
+
 ## Next checkpoint
 
-Add bcryptjs.
+Verify the first hosted CI run.
