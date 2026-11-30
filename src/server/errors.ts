@@ -1,0 +1,59 @@
+const errorCatalog = {
+  VALIDATION: { status: 400, message: "Some of the information you entered is invalid." },
+  UNAUTHENTICATED: { status: 401, message: "Sign in to continue." },
+  FORBIDDEN: { status: 403, message: "You do not have permission to do that." },
+  NOT_A_MEMBER: {
+    status: 403,
+    message: "The volunteer must belong to this program before signing up.",
+  },
+  NOT_FOUND: { status: 404, message: "The requested item could not be found." },
+  SHIFT_FULL: { status: 409, message: "This shift is full." },
+  SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
+  OVERLAP: { status: 409, message: "This shift overlaps another signup for the same volunteer." },
+  ALREADY_SIGNED_UP: {
+    status: 409,
+    message: "The volunteer already has an active signup for this shift.",
+  },
+  PROGRAM_ARCHIVED: { status: 409, message: "This program is archived." },
+  ALREADY_CANCELLED: { status: 409, message: "This signup has already been cancelled." },
+  TOO_EARLY_TO_CLOSE: { status: 409, message: "A shift can be closed after it ends." },
+  HEADCOUNT_BELOW_SIGNUPS: {
+    status: 409,
+    message: "The required headcount cannot be below the number of active signups.",
+  },
+  RATE_LIMITED: { status: 429, message: "Too many sign-in attempts. Try again later." },
+} as const;
+
+export type DomainErrorCode = keyof typeof errorCatalog;
+
+export class DomainError extends Error {
+  readonly code: DomainErrorCode;
+  readonly status: number;
+  readonly fields?: Record<string, string[]>;
+
+  constructor(
+    code: DomainErrorCode,
+    message: string = errorCatalog[code].message,
+    fields?: Record<string, string[]>,
+  ) {
+    super(message);
+    this.name = "DomainError";
+    this.code = code;
+    this.status = errorCatalog[code].status;
+    this.fields = fields;
+  }
+}
+
+export function errorResponse(error: unknown): Response {
+  if (error instanceof DomainError) {
+    return Response.json(
+      { error: { code: error.code, message: error.message, fields: error.fields } },
+      { status: error.status },
+    );
+  }
+
+  return Response.json(
+    { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } },
+    { status: 500 },
+  );
+}
