@@ -41,6 +41,12 @@
 
 21. Completed Phase 6 with a read-only shift timeline and coordinator notes. I verified event order, membership scope, validation, and plain-text rendering in the production build. Recurring scheduling starts Phase 7.
 
+22. Started Phase 7 with the recurring schedule API. I verified local-time generation, holiday and duplicate reports, and rollback on an event write failure. The scheduling form comes next.
+
+23. Added the recurring schedule form on active program pages for coordinators. I verified the created and skipped report, repeat generation, validation, and program access in Chrome. The roster CSV export comes next.
+
+24. Completed Phase 7 with the coordinator roster CSV. I verified signup totals, CSV formatting, program scope, and the browser download. Phase 8 starts with the alert query.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 
 import { POST as archive } from "@/app/api/programs/[programId]/archive/route";
 import { POST as restore } from "@/app/api/programs/[programId]/restore/route";
+import { GET as roster } from "@/app/api/programs/[programId]/roster.csv/route";
 import { PATCH as patch } from "@/app/api/programs/[programId]/route";
 import { GET as list, POST as create } from "@/app/api/programs/route";
 import { requireUser } from "@/server/auth/access";
@@ -43,12 +44,12 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
   let volunteer: string;
   let newVolunteer: string;
 
-  async function fixtureUser(role: "coordinator" | "volunteer") {
+  async function fixtureUser(role: "coordinator" | "volunteer", name: string = role) {
     const sql = getDb();
     const email = `${marker}-${randomUUID()}@example.invalid`;
     const [user] = await sql`
       INSERT INTO public.users (email, name, password_hash, role)
-      VALUES (${email}, ${role}, 'test fixture', ${role}) RETURNING id
+      VALUES (${email}, ${name}, 'test fixture', ${role}) RETURNING id
     `;
     const response = new NextResponse();
     await setSession(response, user.id);
@@ -253,6 +254,78 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
     expect((await duplicate.json()).error.code).toBe("ALREADY_A_MEMBER");
     expect(await (await listMembers(request(path, coordinator), params)).json()).toEqual({ items: [member] });
     expect((await listMembers(request("/api/programs/missing/members", coordinator), context("missing"))).status).toBe(404);
+  });
+
+  test("exports scoped roster hours and safely escapes spreadsheet cells", async () => {
+    const program = await createFixtureProgram("roster");
+    const other = await createFixtureProgram("roster-other");
+    const signedUp = await fixtureUser("volunteer", '=Team, "North"\nDesk');
+    const plus = await fixtureUser("volunteer", "+Asha");
+    const minus = await fixtureUser("volunteer", "-Anil");
+    const at = await fixtureUser("volunteer", "  @Maya");
+    const former = await fixtureUser("volunteer", "Former member");
+    const db = getDb();
+    await db`
+      INSERT INTO public.program_members (program_id, user_id, added_by)
+      VALUES (${program.id}, ${signedUp.id}, ${coordinatorId}), (${program.id}, ${plus.id}, ${coordinatorId}),
+             (${program.id}, ${minus.id}, ${coordinatorId}), (${program.id}, ${at.id}, ${coordinatorId}),
+             (${other.id}, ${signedUp.id}, ${coordinatorId})
+    `;
+
+    const shiftFixtures = [
+      { date: "2025-01-01", programId: program.id, status: "active", closed: true },
+      { date: "2030-01-02", programId: program.id, status: "active", closed: false },
+      { date: "2030-01-03", programId: program.id, status: "cancelled", closed: false },
+      { date: "2030-01-04", programId: other.id, status: "active", closed: false },
+    ];
+    for (const { date, programId, status, closed } of shiftFixtures) {
+      const start = new Date(`${date}T09:00:00Z`);
+      const end = new Date(`${date}T10:01:00Z`);
+      const [{ id }] = await db<{ id: string }[]>`
+        INSERT INTO public.shifts (
+          program_id, starts_at, ends_at, duration_minutes, location, required_headcount, created_by, closed_at, closed_by
+        )
+        VALUES (${programId}, ${start}, ${end}, 61, 'CSV Fixture', 2, ${coordinatorId},
+                ${closed ? end : null}, ${closed ? coordinatorId : null})
+        RETURNING id
+      `;
+      await db`
+        INSERT INTO public.signups (shift_id, volunteer_id, status, created_by)
+        VALUES (${id}, ${signedUp.id}, ${status}, ${coordinatorId})
+      `;
+      if (closed) {
+        await db`
+          INSERT INTO public.signups (shift_id, volunteer_id, created_by)
+          VALUES (${id}, ${former.id}, ${coordinatorId})
+        `;
+      }
+    }
+    await db`UPDATE public.programs SET archived_at = now() WHERE id = ${program.id}`;
+
+    const path = "/api/programs/" + program.id + "/roster.csv";
+    expect((await roster(request(path), context(program.id))).status).toBe(401);
+    expect((await roster(request(path, signedUp.cookie), context(program.id))).status).toBe(403);
+    expect((await roster(request(path, coordinator), context(randomUUID()))).status).toBe(404);
+    expect((await roster(request(path, coordinator), context("invalid"))).status).toBe(404);
+
+    const response = await roster(request(path, coordinator), context(program.id));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
+    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="program-roster.csv"');
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const [header, ...rows] = (await response.text()).trimEnd().split("\r\n");
+    expect(header).toBe("Name,Email,Total hours");
+    expect(rows.sort()).toEqual([
+      `"'=Team, ""North""\nDesk","${signedUp.email}",2.03`,
+      `"'+Asha","${plus.email}",0.00`,
+      `"'-Anil","${minus.email}",0.00`,
+      `"'  @Maya","${at.email}",0.00`,
+    ].sort());
+
+    const empty = await createFixtureProgram("roster-empty");
+    const emptyResponse = await roster(request(`/api/programs/${empty.id}/roster.csv`, coordinator), context(empty.id));
+    expect(emptyResponse.status).toBe(200);
+    expect(await emptyResponse.text()).toBe("Name,Email,Total hours\r\n");
   });
 
   test("blocks removal until active shifts end and preserves signup history", async () => {

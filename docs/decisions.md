@@ -107,3 +107,15 @@ The Shifts screen keeps its applied filters in the URL. Applying filters starts 
 ## Decision 17 · Store coordinator notes as timeline events
 
 Each note uses the existing append-only event table, so PostgreSQL applies the same immutability rule and keeps the author and timestamp. Coordinators can add a note after closure to record what happened once the roster is locked. Shift detail access also governs timeline access, and the page renders notes as plain text.
+
+## Decision 18 · Generate weekly shifts from local calendar dates
+
+A run covers up to 366 calendar days. PostgreSQL combines each matching date with the requested local start time, so a weekly shift keeps the same wall-clock time as its UTC offset changes. A nonexistent local start fails validation before any shifts are written. A holiday on that date is skipped as requested.
+
+The generator shares the same insert and creation-event logic as a one-off shift. The existing unique slot index keeps repeats from overwriting shifts, and the generator reports those conflicts as skipped dates.
+
+## Decision 19 · Format roster hours and protect spreadsheet cells
+
+The roster sums active signup minutes for current members, including minutes on Closed shifts. It rounds each volunteer’s total to two decimal places after dividing by 60. Archived programs remain available for export to coordinators.
+
+Text cells are quoted, and embedded quotes are doubled. A cell that starts with `=`, `+`, `-`, or `@` after leading whitespace gets an apostrophe before the original text. A legitimate name starting with a plus or minus therefore has an extra apostrophe in the raw CSV.

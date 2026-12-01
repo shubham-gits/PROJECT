@@ -226,6 +226,24 @@ Shift details show all seven event types in chronological order, with the actor,
 
 I verified both roles in the browser, including note validation, multiline rendering, and the absence of edit and delete controls. PostgreSQL tests verified all seven event types and their order. Production HTTP checks covered membership scope, coordinator-only note creation, and escaped note text. Lint, type checking, all 35 tests, and the production build passed.
 
+## 45. Start Phase 7 with recurring shift generation
+
+The coordinator-only endpoint generates one shift per matching weekday across an inclusive range of up to 366 days. It reports newly created shifts and skips for holidays or occupied slots. Weekly occurrences keep the requested local start time across daylight saving changes. The same transaction writes each new shift and its creation event.
+
+PostgreSQL tests covered holiday and duplicate reports, repeat runs, reuse of a deleted slot, the daylight saving transition, and rollback if a creation event fails. The production HTTP checks verified the endpoint, including coordinator access and the created and skipped dates. Lint, type checking, all 38 tests, and the production build passed.
+
+## 46. Add the recurring schedule form
+
+Coordinators can generate weekly shifts from an active program page. The form takes an inclusive date range, a weekday, a start time in the organisation’s time zone, duration, location, headcount, and optional holiday dates. The report links to each created shift and gives a reason for every skipped date. The shift list refreshes after creation, and the form keeps its values for corrections or repeat runs.
+
+I verified the form in Chrome against the production build with disposable PostgreSQL data. The walkthrough covered a holiday, an existing shift, a repeat run, validation errors, a range with no matching dates, mobile layout, and visibility for volunteers and archived programs. Lint, type checking, the production build, and all 38 tests passed.
+
+## 47. Complete Phase 7 with the roster CSV export
+
+Coordinators can download the program roster from the Members section. The export includes every current member and their total hours from active signups, including Closed shifts. It shows zero hours for members without signups. The CSV escapes quotes, commas, and line breaks and prefixes formula-like text cells with an apostrophe.
+
+PostgreSQL tests covered Closed shifts, cancellations, other programs, former members, zero hours, CSV escaping, and access. I verified the download and its contents in Chrome and repeated the recurring schedule walkthrough against the production build. Lint, type checking, all 39 tests, and the production build passed.
+
 ## Next checkpoint
 
-Start Phase 7 with the recurring shift generator and its created and skipped dates.
+Start Phase 8 with the coordinator alert query for understaffed shifts in the local date window.

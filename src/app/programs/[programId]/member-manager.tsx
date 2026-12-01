@@ -76,7 +76,12 @@ export function MemberManager({ programId, members }: { programId: string; membe
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="members-title">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-6">
           <h2 id="members-title" className="text-2xl font-semibold tracking-tight">Members</h2>
-          <span className="text-sm text-slate-600">{memberCount}</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm text-slate-600">{memberCount}</span>
+            <a href={`/api/programs/${programId}/roster.csv`} download className={secondary}>
+              Download roster CSV
+            </a>
+          </div>
         </div>
         {members.length > 0 ? (
           <ul className="divide-y divide-slate-200 border-t border-slate-200">
