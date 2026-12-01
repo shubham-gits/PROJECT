@@ -1,6 +1,7 @@
 const errorCatalog = {
   VALIDATION: { status: 400, message: "Some of the information you entered is invalid." },
   UNAUTHENTICATED: { status: 401, message: "Sign in to continue." },
+  INVALID_CREDENTIALS: { status: 401, message: "The email or password is incorrect." },
   FORBIDDEN: { status: 403, message: "You do not have permission to do that." },
   NOT_A_MEMBER: {
     status: 403,
