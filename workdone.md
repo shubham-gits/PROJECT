@@ -194,6 +194,32 @@ Coordinators can create, edit, and delete shifts from the program page. Deletion
 
 Browser verification covered creation, editing, cancelling a delete confirmation, deleting with active signups, and the server error shown when another tab had already deleted the shift. Keyboard focus returned to the shift list after deletion. PostgreSQL checks verified the duration, headcount, and end-time constraints, rollback if a cancellation event fails, and reuse of a deleted shift's time slot. Lint, type checking, all 24 tests, and the production build passed.
 
+## 40. Start Phase 5 with the signup transaction
+
+The signup API lets volunteers sign themselves up and coordinators sign up volunteers who belong to the program. It locks the shift before counting active signups, keeps membership and archive checks stable during the write, and records the signup and any fill-state change together. It returns separate errors for a duplicate signup, a full shift, and a time conflict.
+
+Five separate database connections waited on the same shift lock. One took the last spot and four received `SHIFT_FULL`. Tests also verified both fill-state transitions, overlap across programs, and rollback when a timeline write fails. Both roles passed production HTTP checks. Lint, type checking, all 27 tests, and the production build passed.
+
+## 41. Complete Phase 5 with cancellation, closure, and shift details
+
+The shift detail page shows the fill state and live signup count. Volunteers can sign up or cancel their own spot. Coordinators can manage the roster and close a shift once it ends. The server scopes shift details to program membership and returns each volunteer's own signup.
+
+Cancellation preserves the original record, writes the actor to the timeline, and clears a previous dismissal if a Filled shift becomes understaffed in the alert window. Closure keeps the roster and blocks further signups, cancellations, and edits. Both actions write fill-state changes in the same transaction.
+
+The browser walkthrough covered both roles, live fill-state changes, the early-close error, and the locked roster after closure. PostgreSQL checks covered the exact end-time boundary, repeat cancellation, the local alert window, append-only history, and rollback on event failure. The five-connection signup race still passed. Lint, type checking, all 31 tests, the production build, and production HTTP checks passed.
+
+## 42. Start Phase 6 with server-side shift discovery
+
+The shift listing API searches program names and locations, filters by program, fill state, and local start date, and sorts and pages the matches in PostgreSQL. The response carries the total for the filtered results. General searches show active programs, and an explicit program filter can include an archived program within the caller’s access.
+
+PostgreSQL tests covered literal wildcard characters, both local midnight boundaries, all fill states, stable ordering, and the total on an out-of-range page. Production HTTP checks verified authentication, volunteer scope, and strict parameter validation. Lint, type checking, all 34 tests, and the production build passed.
+
+## 43. Add the shift discovery screen
+
+The Shifts page is available to coordinators and volunteers. It uses the server-side query for keyword search, program and fill-state filters, the local date range, sorting, and pagination. Each result links to the shift details. The URL keeps the applied filters, and paging preserves them and the total match count.
+
+I verified the combined filters, both pages of a 12-result search, and membership-scoped results and program options in the browser. Testing caught dropdowns retaining their display values after a reset. Clear filters now resets results and controls, including edits that have not been applied. Production HTTP checks covered date validation, an empty result, and recovery from an out-of-range page. Lint, type checking, all 34 tests, and the production build passed.
+
 ## Next checkpoint
 
-Start Phase 5 with the signup transaction and its membership, capacity, and overlap rules.
+Add the read-only shift timeline and the coordinator note form to complete Phase 6.

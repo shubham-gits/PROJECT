@@ -83,3 +83,23 @@ A separate conflict query in the edit service could miss a signup committed betw
 Setting `deleted_at` keeps the shift and its history. The same transaction cancels each active signup and records a cancellation event with the coordinator, volunteer, and signup. This frees the volunteer's time for another shift and keeps earlier cancellations intact. A retry finds the shift already deleted and returns 404 without creating more events.
 
 A Closed shift with active signups can’t be deleted because that would cancel completed commitments. An empty Closed shift can be deleted. A test forced the cancellation event write to fail and verified that both the shift and its active signup were restored by the rollback.
+
+## Decision 14 · Lock the shift before checking signup capacity
+
+Two requests can see the same remaining spot before either inserts a signup. The service locks the shift first and then reads the active count from `shift_status` in a separate statement. The shift's other management operations use the same lock. In the five-connection test, all requests waited for the lock and only one got the final spot.
+
+I check for a duplicate before checking capacity so a volunteer who already has a spot gets `ALREADY_SIGNED_UP` even when the shift is full. The database remains responsible for rejecting overlapping active signup windows across programs.
+
+## Decision 15 · Close a shift without rewriting its roster
+
+Closure records the coordinator and time and leaves the active signup records available for roster hours. The service allows closure at the scheduled end time and holds the same shift lock as signup and cancellation. That makes the outcome depend on which transaction acquires the lock first.
+
+Cancellation updates only an active signup owned by the caller or managed by a coordinator. A repeat returns `ALREADY_CANCELLED` and adds no events. Cancellation and shift editing share the same local-day alert rule so both clear a dismissal only when a Filled shift becomes understaffed inside that window.
+
+## Decision 16 · Use offset pagination for shift discovery
+
+Offset pagination supports numbered pages. PostgreSQL applies the search and filters before counting matches, then returns the requested page. A shift ID breaks sort ties. An out-of-range page runs a count with the same filters because there is no result row to carry the window total. Deep pages still cost more as the offset grows.
+
+Date filters include the selected calendar dates in `ORG_TIMEZONE`. Date sorting is chronological, and start-time sorting compares the local clock time across dates. Archived programs stay out of general results. An explicit program filter can include an archived program when the caller has access.
+
+The Shifts screen keeps its applied filters in the URL. Applying filters starts at page one, and page links carry the current filters forward. Each page uses the shared server query and receives only the requested results.

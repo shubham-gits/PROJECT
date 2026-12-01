@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { accountDestination } from "@/lib/account-destination";
+import { shiftLabels } from "@/lib/shift-state";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { organizationTimeZone } from "@/server/clock";
 import { DomainError } from "@/server/errors";
@@ -15,8 +16,6 @@ import { MemberManager } from "./member-manager";
 import { ShiftForm } from "./shift-form";
 
 export const metadata: Metadata = { title: "Program details | Volunteer Scheduling" };
-
-const shiftStates = { open: "Open", partial: "Partially Filled", filled: "Filled", closed: "Closed" };
 
 export default async function ProgramDetailsPage({
   params,
@@ -72,9 +71,16 @@ export default async function ProgramDetailsPage({
                 return (
                   <li key={shift.id} className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="min-w-0 font-semibold wrap-break-word">{shift.location}</h3>
+                      <h3 className="min-w-0 font-semibold wrap-break-word">
+                        <Link
+                          href={`/shifts/${shift.id}`}
+                          className="rounded-sm text-emerald-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                        >
+                          {shift.location}
+                        </Link>
+                      </h3>
                       <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        {shiftStates[shift.state]}
+                        {shiftLabels[shift.state]}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-slate-700">{schedule}</p>

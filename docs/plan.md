@@ -31,6 +31,14 @@
 
 16. Completed Phase 4 with soft deletion and cancellation events. A full browser walkthrough verified shift creation, editing, and deletion. PostgreSQL checks covered the shift constraints and deletion rollback. The signup transaction starts Phase 5.
 
+17. Started Phase 5 with the signup API. Five separate PostgreSQL connections competed for the last spot and produced one successful signup. I verified role and membership checks, overlap errors, and timeline rollback. Signup cancellation comes next.
+
+18. Completed Phase 5 with cancellation, closure, and a shift details page for both roles. The browser walkthrough covered the live roster and Closed state. The database checks covered the illegal moves, concurrent signup capacity, alert reset, and timeline rollback. Server-side shift discovery comes next.
+
+19. Started Phase 6 with the server-side shift listing. I verified local date boundaries, volunteer scope, and the match count on an out-of-range page. The discovery screen comes next.
+
+20. Added the Shifts screen for both roles with URL-based filters. I verified the result count across pages, the filter reset, and scoped program options. Shift history and coordinator notes come next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

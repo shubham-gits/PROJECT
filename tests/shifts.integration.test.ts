@@ -1,12 +1,15 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import type { Account } from "@/server/auth/access";
-import { getDb } from "@/server/db";
-import { createShift, deleteShift, updateShift } from "@/server/shifts";
+import { connectDatabase, getDb } from "@/server/db";
+import { discoverShifts } from "@/server/shift-discovery";
+import { closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
+import { cancelSignup, createSignup } from "@/server/signups";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const run = promisify(execFile);
@@ -17,7 +20,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
   let databaseCreated = false;
   let db: postgres.Sql | undefined;
   let coordinator: Account;
-  let volunteerId: string;
+  let volunteer: Account;
 
   beforeAll(async () => {
     if (!testDatabaseUrl) return;
@@ -40,12 +43,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       VALUES ('coordinator@example.invalid', 'Coordinator', 'test fixture', 'coordinator')
       RETURNING id, email, name, role
     `;
-    const [volunteer] = await db<{ id: string }[]>`
-      INSERT INTO public.users (email, name, password_hash, role)
-      VALUES ('volunteer@example.invalid', 'Volunteer', 'test fixture', 'volunteer')
-      RETURNING id
-    `;
-    volunteerId = volunteer.id;
+    volunteer = await addVolunteer("volunteer");
   }, 35_000);
 
   afterEach(() => vi.useRealTimers());
@@ -60,20 +58,45 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     }
   });
 
-  async function addShift(name: string, startsAt: Date) {
+  async function addVolunteer(name: string): Promise<Account> {
+    const sql = getDb();
+    const [account] = await sql<Account[]>`
+      INSERT INTO public.users (email, name, password_hash, role)
+      VALUES (${name + "@example.invalid"}, ${name}, 'test fixture', 'volunteer')
+      RETURNING id, email, name, role
+    `;
+    return account;
+  }
+
+  async function addProgramMembers(programId: string, ...members: Account[]) {
+    const sql = getDb();
+    await sql`
+      INSERT INTO public.program_members ${sql(members.map(({ id }) => ({
+        program_id: programId, user_id: id, added_by: coordinator.id,
+      })))}
+    `;
+  }
+
+  async function addEmptyShift(name: string, startsAt: Date, headcount = 1) {
     const sql = getDb();
     const [program] = await sql<{ id: string }[]>`
       INSERT INTO public.programs (name, description, created_by)
       VALUES (${name}, 'Fixture', ${coordinator.id}) RETURNING id
     `;
-    const [shift] = await sql<{ id: string }[]>`
+    const [shift] = await sql<{ id: string; program_id: string }[]>`
       INSERT INTO public.shifts (program_id, starts_at, ends_at, duration_minutes, location, required_headcount, created_by)
-      VALUES (${program.id}, ${startsAt}, ${startsAt}::timestamptz + interval '1 hour', 60, 'Fixture', 1, ${coordinator.id})
-      RETURNING id
+      VALUES (${program.id}, ${startsAt}, ${startsAt}::timestamptz + interval '1 hour', 60, 'Fixture', ${headcount}, ${coordinator.id})
+      RETURNING id, program_id
     `;
+    return shift;
+  }
+
+  async function addShift(name: string, startsAt: Date) {
+    const shift = await addEmptyShift(name, startsAt);
+    const sql = getDb();
     await sql`
       INSERT INTO public.signups (shift_id, volunteer_id, created_by)
-      VALUES (${shift.id}, ${volunteerId}, ${coordinator.id})
+      VALUES (${shift.id}, ${volunteer.id}, ${coordinator.id})
     `;
     return shift.id;
   }
@@ -156,7 +179,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     const previousCancellation = new Date("2027-01-01T00:00:00Z");
     const [previous] = await sql<{ id: string }[]>`
       INSERT INTO public.signups (shift_id, volunteer_id, created_by, status, cancelled_by, cancelled_at)
-      VALUES (${shift}, ${volunteerId}, ${coordinator.id}, 'cancelled', ${coordinator.id}, ${previousCancellation})
+      VALUES (${shift}, ${volunteer.id}, ${coordinator.id}, 'cancelled', ${coordinator.id}, ${previousCancellation})
       RETURNING id
     `;
     const deletedAt = new Date("2027-01-02T00:00:00Z");
@@ -178,7 +201,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await sql`
       SELECT type, actor_id, volunteer_id, signup_id, created_at FROM public.shift_events WHERE shift_id = ${shift}
     `).toEqual([
-      { type: "cancellation", actor_id: coordinator.id, volunteer_id: volunteerId, signup_id: active.id, created_at: deletedAt },
+      { type: "cancellation", actor_id: coordinator.id, volunteer_id: volunteer.id, signup_id: active.id, created_at: deletedAt },
     ]);
     await expect(addShift("Replacement shift", startsAt)).resolves.toEqual(expect.any(String));
   });
@@ -205,5 +228,316 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await sql`SELECT state, signup_count FROM public.shift_status WHERE id = ${shift}`).toEqual([
       { state: "closed", signup_count: "1" },
     ]);
+  });
+
+  test("checks signup permissions and records Open, Partially Filled, and Filled transitions", async () => {
+    const sql = getDb();
+    const shift = await addEmptyShift("Signup permissions", new Date("2027-03-01T08:00:00Z"), 2);
+    const second = await addVolunteer("second");
+    const third = await addVolunteer("third");
+    await addProgramMembers(shift.program_id, volunteer, second, third);
+    await expect(createSignup(coordinator, shift.id)).rejects.toMatchObject({ code: "VALIDATION" });
+    await expect(createSignup(coordinator, shift.id, { volunteerId: coordinator.id })).rejects.toMatchObject({ code: "NOT_A_MEMBER" });
+    await expect(createSignup(volunteer, shift.id, { volunteerId: second.id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(createSignup(volunteer, shift.id, { state: "filled" })).rejects.toMatchObject({ code: "VALIDATION" });
+
+    const first = await createSignup(volunteer, shift.id, { volunteerId: volunteer.id.toUpperCase() });
+    const secondSignup = await createSignup(coordinator, shift.id, { volunteerId: second.id });
+    expect(first).toMatchObject({ volunteer_id: volunteer.id, created_by: volunteer.id, status: "active" });
+    expect(secondSignup).toMatchObject({ volunteer_id: second.id, created_by: coordinator.id, status: "active" });
+    await expect(createSignup(volunteer, shift.id)).rejects.toMatchObject({ code: "ALREADY_SIGNED_UP" });
+    await expect(createSignup(third, shift.id)).rejects.toMatchObject({ code: "SHIFT_FULL", message: expect.stringContaining("2 of 2") });
+    await expect(updateShift(coordinator, shift.id, { requiredHeadcount: 1 })).rejects.toMatchObject({ code: "HEADCOUNT_BELOW_SIGNUPS" });
+    expect(await sql`
+      SELECT type, from_state, to_state, actor_id, volunteer_id, signup_id
+      FROM public.shift_events WHERE shift_id = ${shift.id}
+    `).toEqual(expect.arrayContaining([
+      { type: "signup", from_state: null, to_state: null, actor_id: volunteer.id, volunteer_id: volunteer.id, signup_id: first.id },
+      { type: "state_changed", from_state: "open", to_state: "partial", actor_id: volunteer.id, volunteer_id: volunteer.id, signup_id: first.id },
+      { type: "signup", from_state: null, to_state: null, actor_id: coordinator.id, volunteer_id: second.id, signup_id: secondSignup.id },
+      { type: "state_changed", from_state: "partial", to_state: "filled", actor_id: coordinator.id, volunteer_id: second.id, signup_id: secondSignup.id },
+    ]));
+    expect(await sql`SELECT id FROM public.shift_events WHERE shift_id = ${shift.id}`).toHaveLength(4);
+
+    await sql`UPDATE public.programs SET archived_at = now() WHERE id = ${shift.program_id}`;
+    await expect(createSignup(third, shift.id)).rejects.toMatchObject({ code: "PROGRAM_ARCHIVED" });
+    await sql`UPDATE public.shifts SET closed_at = ends_at, closed_by = ${coordinator.id} WHERE id = ${shift.id}`;
+    await expect(createSignup(third, shift.id)).rejects.toMatchObject({ code: "SHIFT_CLOSED" });
+  });
+
+  test("maps a cross-program overlap and rolls back when a signup event fails", async () => {
+    const sql = getDb();
+    const first = await addEmptyShift("Signup window", new Date("2027-03-02T08:00:00Z"));
+    const overlap = await addEmptyShift("Overlapping signup", new Date("2027-03-02T08:30:00Z"));
+    const adjacent = await addEmptyShift("Adjacent signup", new Date("2027-03-02T09:00:00Z"));
+    for (const shift of [first, overlap, adjacent]) await addProgramMembers(shift.program_id, volunteer);
+    await createSignup(volunteer, first.id);
+    await expect(createSignup(volunteer, overlap.id)).rejects.toMatchObject({ code: "OVERLAP" });
+
+    await sql`
+      ALTER TABLE public.shift_events ADD CONSTRAINT test_reject_signup_event CHECK (type <> 'state_changed') NOT VALID
+    `;
+    try {
+      await expect(createSignup(volunteer, adjacent.id)).rejects.toMatchObject({ constraint_name: "test_reject_signup_event" });
+    } finally {
+      await sql`ALTER TABLE public.shift_events DROP CONSTRAINT test_reject_signup_event`;
+    }
+    expect(await sql`SELECT id FROM public.signups WHERE shift_id IN (${overlap.id}, ${adjacent.id})`).toHaveLength(0);
+    expect(await sql`SELECT id FROM public.shift_events WHERE shift_id IN (${overlap.id}, ${adjacent.id})`).toHaveLength(0);
+    await expect(createSignup(volunteer, adjacent.id)).resolves.toMatchObject({ status: "active" });
+  });
+
+  test("offers the last spot to exactly one of five separate database connections", async () => {
+    const sql = getDb();
+    const shift = await addEmptyShift("Last spot", new Date("2027-03-03T08:00:00Z"));
+    const members = await Promise.all(Array.from({ length: 5 }, (_, index) => addVolunteer(`racer-${index}`)));
+    await addProgramMembers(shift.program_id, ...members);
+    const worker = `
+      import { getDb } from "./src/server/db.ts";
+      import { createSignup } from "./src/server/signups.ts";
+      const [shiftId, id] = process.argv.slice(1);
+      const sql = getDb();
+      try {
+        const [{ pid }] = await sql\`SELECT pg_backend_pid() AS pid\`;
+        const actor = { id, role: "volunteer" };
+        const code = await createSignup(actor, shiftId).then(() => "created", error => error.code);
+        console.log(JSON.stringify({ code, pid }));
+      } finally {
+        await sql.end({ timeout: 2 });
+      }
+    `;
+    const blocker = connectDatabase("DATABASE_URL");
+    let attempts: Promise<PromiseSettledResult<{ code: string; pid: number }>[]> | undefined;
+    try {
+      await blocker.begin(async (connection) => {
+        await connection`SELECT id FROM public.shifts WHERE id = ${shift.id} FOR UPDATE`;
+        attempts = Promise.allSettled(members.map(async (member) => {
+          const { stdout } = await run(process.execPath, [
+            "--experimental-strip-types", "--input-type=module", "--eval", worker, "--", shift.id, member.id,
+          ], { timeout: 10_000 });
+          return JSON.parse(stdout) as { code: string; pid: number };
+        }));
+        const deadline = Date.now() + 4_000;
+        let waiting = 0;
+        while (waiting < members.length && Date.now() < deadline) {
+          const [result] = await sql<{ count: number }[]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE '%FOR UPDATE%'
+          `;
+          waiting = result.count;
+          if (waiting < members.length) await delay(20);
+        }
+        expect(waiting).toBe(5);
+      });
+    } finally {
+      await blocker.end({ timeout: 2 });
+      await attempts;
+    }
+    const results = (await attempts ?? []).map((attempt) => {
+      if (attempt.status === "rejected") throw attempt.reason;
+      return attempt.value;
+    });
+    expect(new Set(results.map(({ pid }) => pid)).size).toBe(5);
+    expect(results.map(({ code }) => code).sort()).toEqual([
+      "SHIFT_FULL", "SHIFT_FULL", "SHIFT_FULL", "SHIFT_FULL", "created",
+    ]);
+    expect(await sql`SELECT state, signup_count FROM public.shift_status WHERE id = ${shift.id}`).toEqual([
+      { state: "filled", signup_count: "1" },
+    ]);
+    expect(await sql`SELECT type FROM public.shift_events WHERE shift_id = ${shift.id} ORDER BY type`).toEqual([
+      { type: "signup" }, { type: "state_changed" },
+    ]);
+  }, 15_000);
+
+  test("scopes shift details and lets only the owner or a coordinator cancel a signup", async () => {
+    const sql = getDb();
+    const shift = await addEmptyShift("Cancel and rejoin", new Date("2027-03-04T08:00:00Z"), 2);
+    const teammate = await addVolunteer("cancellation-teammate");
+    const outsider = await addVolunteer("cancellation-outsider");
+    await addProgramMembers(shift.program_id, volunteer, teammate);
+    const first = await createSignup(volunteer, shift.id);
+    const second = await createSignup(teammate, shift.id);
+
+    await expect(getShiftDetails(outsider, shift.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await getShiftDetails(volunteer, shift.id)).signups).toEqual([
+      { id: first.id, volunteer_id: volunteer.id, name: volunteer.name, email: null },
+    ]);
+    expect((await getShiftDetails(coordinator, shift.id)).signups.map(({ email }) => email).sort())
+      .toEqual([teammate.email, volunteer.email].sort());
+    await expect(cancelSignup(teammate, first.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(cancelSignup(volunteer, first.id, { state: "open" })).rejects.toMatchObject({ code: "VALIDATION" });
+
+    await cancelSignup(volunteer, first.id);
+    await expect(cancelSignup(volunteer, first.id)).rejects.toMatchObject({ code: "ALREADY_CANCELLED" });
+    expect((await getShiftDetails(volunteer, shift.id)).shift.state).toBe("partial");
+    await cancelSignup(coordinator, second.id);
+    expect((await getShiftDetails(volunteer, shift.id)).shift.state).toBe("open");
+    expect(await sql`
+      SELECT signup_id, actor_id FROM public.shift_events WHERE shift_id = ${shift.id} AND type = 'cancellation'
+    `).toEqual(expect.arrayContaining([
+      { signup_id: first.id, actor_id: volunteer.id }, { signup_id: second.id, actor_id: coordinator.id },
+    ]));
+    expect(await sql`
+      SELECT from_state, to_state FROM public.shift_events
+      WHERE signup_id IN (${first.id}, ${second.id}) AND type = 'state_changed' AND to_state != 'filled' AND from_state != 'open'
+    `).toEqual(expect.arrayContaining([
+      { from_state: "filled", to_state: "partial" }, { from_state: "partial", to_state: "open" },
+    ]));
+    const rejoined = await createSignup(volunteer, shift.id);
+    expect(rejoined.id).not.toBe(first.id);
+  });
+
+  test("clears a dismissal when cancellation drops a Filled shift within local day three", async () => {
+    const sql = getDb();
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-11-30T20:00:00Z") });
+    const dayThree = await addEmptyShift("Cancel on day three", new Date("2027-12-04T17:45:00Z"));
+    const dayFour = await addEmptyShift("Cancel on day four", new Date("2027-12-05T17:45:00Z"));
+    const ended = await addEmptyShift("Cancel after end", new Date("2027-11-30T18:30:00Z"));
+    const partial = await addEmptyShift("Cancel from partial", new Date("2027-12-01T10:00:00Z"), 2);
+    for (const shift of [dayThree, dayFour, ended, partial]) {
+      await addProgramMembers(shift.program_id, volunteer);
+      const signup = await createSignup(volunteer, shift.id);
+      await sql`INSERT INTO public.alert_dismissals (shift_id, dismissed_by) VALUES (${shift.id}, ${coordinator.id})`;
+      await cancelSignup(volunteer, signup.id);
+    }
+    expect((await sql`SELECT shift_id FROM public.alert_dismissals WHERE shift_id IN ${sql([dayThree.id, dayFour.id, ended.id, partial.id])}`)
+      .map(({ shift_id }) => shift_id).sort()).toEqual([dayFour.id, ended.id, partial.id].sort());
+  });
+
+  test("closes at the exact end time and keeps the roster and its timeline immutable", async () => {
+    const sql = getDb();
+    const startsAt = new Date("2027-03-05T08:00:00Z");
+    const endsAt = new Date("2027-03-05T09:00:00Z");
+    const shift = await addEmptyShift("Close boundary", startsAt);
+    const laterVolunteer = await addVolunteer("after-close");
+    await addProgramMembers(shift.program_id, volunteer, laterVolunteer);
+    const signup = await createSignup(volunteer, shift.id);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(endsAt.getTime() - 1) });
+    await expect(closeShift(volunteer, shift.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(closeShift(coordinator, shift.id)).rejects.toMatchObject({ code: "TOO_EARLY_TO_CLOSE" });
+    await expect(closeShift(coordinator, shift.id, { state: "closed" })).rejects.toMatchObject({ code: "VALIDATION" });
+    vi.setSystemTime(endsAt);
+    expect(await closeShift(coordinator, shift.id)).toMatchObject({ closed_at: endsAt, closed_by: coordinator.id });
+    await expect(closeShift(coordinator, shift.id)).rejects.toMatchObject({ code: "SHIFT_CLOSED" });
+    await expect(createSignup(laterVolunteer, shift.id)).rejects.toMatchObject({ code: "SHIFT_CLOSED" });
+    await expect(cancelSignup(volunteer, signup.id)).rejects.toMatchObject({ code: "SHIFT_CLOSED" });
+    await expect(updateShift(coordinator, shift.id, { location: "Declined" })).rejects.toMatchObject({ code: "SHIFT_CLOSED" });
+
+    expect((await getShiftDetails(coordinator, shift.id)).shift).toMatchObject({ state: "closed", signup_count: "1" });
+    expect(await sql`
+      SELECT type, from_state, to_state, actor_id FROM public.shift_events
+      WHERE shift_id = ${shift.id} AND created_at = ${endsAt} ORDER BY type
+    `).toEqual([
+      { type: "closed", from_state: null, to_state: null, actor_id: coordinator.id },
+      { type: "state_changed", from_state: "filled", to_state: "closed", actor_id: coordinator.id },
+    ]);
+    await expect(sql`UPDATE public.shift_events SET note = 'changed' WHERE shift_id = ${shift.id}`).rejects.toThrow("append-only");
+    await expect(sql`DELETE FROM public.shift_events WHERE shift_id = ${shift.id}`).rejects.toThrow("append-only");
+    await expect(sql`TRUNCATE public.shift_events`).rejects.toThrow("append-only");
+  });
+
+  test("rolls back cancellation and closure when the timeline write fails", async () => {
+    const sql = getDb();
+    const shift = await addEmptyShift("Lifecycle rollback", new Date("2027-03-06T08:00:00Z"));
+    await addProgramMembers(shift.program_id, volunteer);
+    const signup = await createSignup(volunteer, shift.id);
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-06T09:00:00Z") });
+    await sql`
+      ALTER TABLE public.shift_events ADD CONSTRAINT test_lifecycle_rollback CHECK (type <> 'state_changed') NOT VALID
+    `;
+    try {
+      await expect(cancelSignup(volunteer, signup.id)).rejects.toMatchObject({ constraint_name: "test_lifecycle_rollback" });
+      await expect(closeShift(coordinator, shift.id)).rejects.toMatchObject({ constraint_name: "test_lifecycle_rollback" });
+    } finally {
+      await sql`ALTER TABLE public.shift_events DROP CONSTRAINT test_lifecycle_rollback`;
+    }
+    const { shift: openShift, signups } = await getShiftDetails(volunteer, shift.id);
+    expect(openShift).toMatchObject({ state: "filled", signup_count: "1" });
+    expect(signups.map(({ id }) => id)).toEqual([signup.id]);
+    expect(await sql`SELECT type FROM public.shift_events WHERE shift_id = ${shift.id} ORDER BY type`).toEqual([
+      { type: "signup" }, { type: "state_changed" },
+    ]);
+  });
+
+  describe("Shift discovery", () => {
+    type Fixture = Awaited<ReturnType<typeof addEmptyShift>>;
+    let early: Fixture;
+    let tied: Fixture;
+    let partial: Fixture;
+    let previous: Fixture;
+    let closed: Fixture;
+    let archived: Fixture;
+    let unassigned: Account;
+    const q = "discovery";
+
+    beforeAll(async () => {
+      const sql = getDb();
+      early = await addEmptyShift("Discovery Early%", new Date("2028-01-01T18:30:00Z"));
+      tied = await addEmptyShift("Discovery EarlyX", new Date("2028-01-01T18:30:00Z"));
+      partial = await addEmptyShift("Discovery Partial", new Date("2028-01-02T10:00:00Z"), 2);
+      previous = await addEmptyShift("Discovery Prior", new Date("2028-01-01T18:29:00Z"));
+      closed = await addEmptyShift("Discovery Closed", new Date("2028-01-02T18:30:00Z"));
+      archived = await addEmptyShift("Discovery Archive", new Date("2028-01-02T11:00:00Z"));
+      const deleted = await addEmptyShift("Discovery Deleted", new Date("2028-01-02T12:00:00Z"));
+      unassigned = await addVolunteer("discovery-unassigned");
+      const otherMember = await addVolunteer("discovery-other");
+      for (const shift of [early, partial, archived]) await addProgramMembers(shift.program_id, volunteer);
+      await addProgramMembers(previous.program_id, otherMember);
+      await createSignup(volunteer, partial.id);
+      await createSignup(otherMember, previous.id);
+      await sql`UPDATE public.shifts SET location = 'Workshop _east!' WHERE id = ${partial.id}`;
+      await sql`UPDATE public.shifts SET location = 'Workshop Xeast!' WHERE id = ${tied.id}`;
+      await sql`UPDATE public.shifts SET closed_at = ends_at, closed_by = ${coordinator.id} WHERE id = ${closed.id}`;
+      await sql`UPDATE public.shifts SET deleted_at = starts_at WHERE id = ${deleted.id}`;
+      await sql`UPDATE public.programs SET archived_at = now() WHERE id = ${archived.program_id}`;
+    });
+
+    async function matchingIds(input: Record<string, string>, actor = coordinator) {
+      return (await discoverShifts(actor, input)).items.map(({ id }) => id);
+    }
+
+    test("filters by membership, program, literal search, state, and local calendar dates", async () => {
+      const firstDay = [early.id, tied.id].sort();
+      expect(await matchingIds({ q }, volunteer)).toEqual([early.id, partial.id]);
+      expect(await discoverShifts(unassigned, { q })).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
+      await expect(discoverShifts(volunteer, { programId: previous.program_id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+      expect(await matchingIds({ programId: early.program_id }, volunteer)).toEqual([early.id]);
+      expect(await matchingIds({ programId: archived.program_id }, volunteer)).toEqual([archived.id]);
+      expect(await matchingIds({ q: "EARLY%" })).toEqual([early.id]);
+      expect(await matchingIds({ q: "_EAST!" })).toEqual([partial.id]);
+      expect(await matchingIds({ q, state: "open" })).toEqual(firstDay);
+      expect(await matchingIds({ q, state: "partial" })).toEqual([partial.id]);
+      expect(await matchingIds({ q, state: "filled" })).toEqual([previous.id]);
+      expect(await matchingIds({ q, state: "closed" })).toEqual([closed.id]);
+      expect(await matchingIds({ q, from: "2028-01-02", to: "2028-01-02" })).toEqual([...firstDay, partial.id]);
+      expect(await matchingIds({ q, from: "2028-01-02" })).toEqual([...firstDay, partial.id, closed.id]);
+      expect(await matchingIds({ q, to: "2028-01-02" })).toEqual([previous.id, ...firstDay, partial.id]);
+    });
+
+    test("sorts deterministically and preserves the filtered total beyond the last page", async () => {
+      const tiedIds = [early.id, tied.id].sort();
+      const midnightIds = [...tiedIds, closed.id].sort();
+      expect(await matchingIds({ q, sort: "date", order: "desc" })).toEqual([closed.id, partial.id, ...tiedIds, previous.id]);
+      expect(await matchingIds({ q, sort: "start" })).toEqual([...midnightIds, partial.id, previous.id]);
+      expect(await matchingIds({ q, sort: "state", order: "desc" })).toEqual([closed.id, previous.id, partial.id, ...tiedIds]);
+      const first = await discoverShifts(coordinator, { q, pageSize: "2" });
+      expect(first).toMatchObject({ page: 1, pageSize: 2, total: 5 });
+      expect(first.items.map(({ id }) => id)).toEqual([previous.id, tiedIds[0]]);
+      expect(first.items[0]).not.toHaveProperty("total");
+      expect(await matchingIds({ q, page: "2", pageSize: "2" })).toEqual([tiedIds[1], partial.id]);
+      expect(await discoverShifts(coordinator, { q, page: "4", pageSize: "2" })).toEqual({ items: [], total: 5, page: 4, pageSize: 2 });
+      expect(await discoverShifts(volunteer, { q, page: "4", pageSize: "2" })).toEqual({ items: [], total: 2, page: 4, pageSize: 2 });
+      expect(await discoverShifts(coordinator, { q: "nothing found here" })).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
+    });
+
+    test("rejects invalid list parameters before querying", async () => {
+      for (const filters of [
+        { sort: "program_name" }, { order: "up" }, { state: "unknown" }, { page: "0" }, { page: "1e2" },
+        { pageSize: "51" }, { from: "2028-02-30" }, { to: "0000-01-01" },
+        { from: "2028-01-03", to: "2028-01-01" }, { programId: "not-a-uuid" }, { includeArchived: "true" },
+      ]) {
+        await expect(discoverShifts(coordinator, filters)).rejects.toMatchObject({ code: "VALIDATION" });
+      }
+    });
   });
 });

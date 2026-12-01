@@ -6,6 +6,8 @@ import { getCurrentUser } from "@/server/auth/current-user";
 
 import { SignOutButton } from "./account-controls";
 
+const accountLink = "rounded-md px-2 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-800";
+
 export async function SiteHeader() {
   const user = await getCurrentUser();
 
@@ -21,9 +23,10 @@ export async function SiteHeader() {
         <nav aria-label="Main navigation" className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
           {user ? (
             <>
-              <Link href={accountDestination(user.role)} className="rounded-md px-2 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-emerald-800">
+              <Link href={accountDestination(user.role)} className={accountLink}>
                 {user.role === "volunteer" ? "My Programs" : "Programs"}
               </Link>
+              <Link href="/shifts" className={accountLink}>Shifts</Link>
               <span className="max-w-32 truncate text-sm text-slate-600 sm:max-w-48">{user.name}</span>
               <SignOutButton />
             </>

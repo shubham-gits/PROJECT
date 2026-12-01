@@ -1,10 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { requireCoordinator } from "@/server/auth/access";
+import { requireCoordinator, requireUser } from "@/server/auth/access";
 import { apiResponse, readJson } from "@/server/http";
-import { deleteShift, updateShift } from "@/server/shifts";
+import { deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
 
 export const runtime = "nodejs";
+
+export function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ shiftId: string }> },
+): Promise<Response> {
+  return apiResponse(request, async () => {
+    const actor = await requireUser(request);
+    const { shiftId } = await params;
+    return NextResponse.json(await getShiftDetails(actor, shiftId));
+  });
+}
 
 export function PATCH(
   request: NextRequest,
