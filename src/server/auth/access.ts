@@ -31,6 +31,12 @@ export function requireRole(user: Account, role: Role): void {
   if (user.role !== role) throw new DomainError("FORBIDDEN");
 }
 
+export async function requireCoordinator(request: NextRequest): Promise<Account> {
+  const user = await requireUser(request);
+  requireRole(user, "coordinator");
+  return user;
+}
+
 export async function visibleProgramIds(user: Account): Promise<string[]> {
   const sql = getDb();
   const rows = user.role === "coordinator"

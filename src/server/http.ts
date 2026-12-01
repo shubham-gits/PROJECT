@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { DomainError, errorResponse } from "../errors.ts";
-import { requireSameOrigin } from "./access.ts";
+import { DomainError, errorResponse } from "./errors.ts";
+import { requireSameOrigin } from "./auth/access.ts";
 
-export async function authResponse(request: Request, handler: () => Response | Promise<Response>): Promise<Response> {
+export async function apiResponse(request: Request, handler: () => Response | Promise<Response>): Promise<Response> {
   let response: Response;
   try {
     if (request.method !== "GET") requireSameOrigin(request);
@@ -13,7 +13,7 @@ export async function authResponse(request: Request, handler: () => Response | P
     if (!(error instanceof DomainError)) {
       const requestId = randomUUID();
       const code = error instanceof Error && "code" in error ? error.code : undefined;
-      console.error("Auth request failed.", {
+      console.error("API request failed.", {
         requestId,
         code: typeof code === "string" && /^[A-Z0-9_]+$/.test(code) ? code : undefined,
       });
@@ -24,7 +24,7 @@ export async function authResponse(request: Request, handler: () => Response | P
   return response;
 }
 
-export async function readAuthInput(request: Request): Promise<unknown> {
+export async function readJson(request: Request): Promise<unknown> {
   try {
     return await request.json();
   } catch {

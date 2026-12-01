@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
-import { authResponse, readAuthInput } from "@/server/auth/http";
+import { apiResponse, readJson } from "@/server/http";
 import { registerVolunteer } from "@/server/auth/register";
 
 export const runtime = "nodejs";
 
 export function POST(request: Request): Promise<Response> {
-  return authResponse(request, async () => {
-    const user = await registerVolunteer(await readAuthInput(request));
+  return apiResponse(request, async () => {
+    const user = await registerVolunteer(await readJson(request));
     return NextResponse.json({ user }, { status: 201 });
   });
 }

@@ -10,7 +10,7 @@ import { POST as signOut } from "@/app/api/auth/logout/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { GET as getMe } from "@/app/api/me/route";
 import { requireRole, requireUser, requireVisibleProgram, visibleProgramIds } from "@/server/auth/access";
-import { authResponse } from "@/server/auth/http";
+import { apiResponse } from "@/server/http";
 import { registerVolunteer } from "@/server/auth/register";
 import { sessionCookie } from "@/server/auth/session";
 import { getDb, tx } from "@/server/db";
@@ -189,11 +189,11 @@ describe.skipIf(!testDatabaseUrl)("Authentication with PostgreSQL", () => {
       VALUES (${visible.id}, ${volunteer.id}, ${actor.id})
     `;
 
-    const coordinatorOnly = () => authResponse(request, async () => {
+    const coordinatorOnly = () => apiResponse(request, async () => {
       requireRole(await requireUser(request), "coordinator");
       return new Response(null, { status: 204 });
     });
-    const scopedProgram = (id: string) => authResponse(request, async () => {
+    const scopedProgram = (id: string) => apiResponse(request, async () => {
       await requireVisibleProgram(await requireUser(request), id);
       return new Response(null, { status: 204 });
     });
