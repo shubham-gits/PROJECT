@@ -41,13 +41,13 @@ export type ShiftTimelineEvent = {
   note: string | null;
 };
 
-const shiftInput = z.strictObject({
-  date: calendarDateInput,
+export const shiftScheduleInput = z.strictObject({
   startTime: z.iso.time({ precision: -1, error: "Enter a valid start time." }),
   durationMinutes: z.int32().positive("Enter a positive duration in minutes."),
   location: z.string().trim().min(1, "Enter a location.").max(200, "Enter at most 200 characters."),
   requiredHeadcount: z.int32().positive("Enter a positive number of volunteers."),
 });
+const shiftInput = z.strictObject({ date: calendarDateInput, ...shiftScheduleInput.shape });
 const shiftChanges = shiftInput.partial().refine(
   (changes) => Object.values(changes).some((value) => value !== undefined),
   "Provide at least one shift field to update.",
@@ -210,36 +210,53 @@ export async function getShiftDetails(actor: Account, id: string) {
 export async function createShift(actor: Account, id: string, input: unknown): Promise<Shift> {
   requireRole(actor, "coordinator");
   const programId = requireProgramId(id);
-  const { date, startTime, durationMinutes, location, requiredHeadcount } = validateInput(shiftInput, input);
+  const { date, ...schedule } = validateInput(shiftInput, input);
 
   return tx(async (sql) => {
-    await sql`SET LOCAL lock_timeout = '5s'`;
-    await sql`SET LOCAL statement_timeout = '8s'`;
-    const [program] = await sql`SELECT id FROM public.programs WHERE id = ${programId} FOR KEY SHARE`;
-    if (!program) throw new DomainError("NOT_FOUND");
-
-    const startsAt = await resolveStart(sql, date, startTime);
-    const createdAt = now();
-    const [shift] = await sql<Shift[]>`
-      INSERT INTO public.shifts (
-        program_id, starts_at, ends_at, duration_minutes, location, required_headcount, created_by,
-        created_at, updated_at
-      )
-      VALUES (
-        ${programId}, ${startsAt}, ${startsAt}::timestamptz + ${durationMinutes}::int * interval '1 minute',
-        ${durationMinutes}, ${location}, ${requiredHeadcount}, ${actor.id}, ${createdAt}, ${createdAt}
-      )
-      ON CONFLICT (program_id, starts_at) WHERE deleted_at IS NULL DO NOTHING
-      RETURNING ${sql(shiftColumns)}
-    `;
+    await lockProgramForShiftCreation(sql, programId);
+    const startsAt = await resolveStart(sql, date, schedule.startTime);
+    const [shift] = await insertShifts(sql, programId, actor.id, [startsAt], schedule);
     if (!shift) throw new DomainError("SHIFT_ALREADY_EXISTS");
-
-    await sql`
-      INSERT INTO public.shift_events (shift_id, type, actor_id, created_at)
-      VALUES (${shift.id}, 'created', ${actor.id}, ${createdAt})
-    `;
     return shift;
   });
+}
+
+export async function lockProgramForShiftCreation(sql: postgres.TransactionSql, programId: string) {
+  await sql`SET LOCAL lock_timeout = '5s'`;
+  await sql`SET LOCAL statement_timeout = '8s'`;
+  const [program] = await sql`SELECT id FROM public.programs WHERE id = ${programId} FOR KEY SHARE`;
+  if (!program) throw new DomainError("NOT_FOUND");
+}
+
+export async function insertShifts(
+  sql: postgres.TransactionSql,
+  programId: string,
+  actorId: string,
+  starts: Date[],
+  { durationMinutes, location, requiredHeadcount }: Omit<z.infer<typeof shiftScheduleInput>, "startTime">,
+): Promise<Shift[]> {
+  if (starts.length === 0) return [];
+  const createdAt = now();
+  const shifts = await sql<Shift[]>`
+    INSERT INTO public.shifts (
+      program_id, starts_at, ends_at, duration_minutes, location, required_headcount, created_by,
+      created_at, updated_at
+    )
+    SELECT ${programId}, slot.starts_at, slot.starts_at + ${durationMinutes}::int * interval '1 minute',
+           ${durationMinutes}, ${location}, ${requiredHeadcount}, ${actorId}, ${createdAt}, ${createdAt}
+    FROM unnest(${sql.array(starts)}::timestamptz[]) AS slot(starts_at)
+    ORDER BY slot.starts_at
+    ON CONFLICT (program_id, starts_at) WHERE deleted_at IS NULL DO NOTHING
+    RETURNING ${sql(shiftColumns)}
+  `;
+  if (shifts.length > 0) {
+    await sql`
+      INSERT INTO public.shift_events ${sql(shifts.map(({ id }) => ({
+        shift_id: id, type: "created", actor_id: actorId, created_at: createdAt,
+      })))}
+    `;
+  }
+  return shifts;
 }
 
 export async function updateShift(actor: Account, id: string, input: unknown): Promise<Shift> {

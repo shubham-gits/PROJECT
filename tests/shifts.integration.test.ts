@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 
 import type { Account } from "@/server/auth/access";
 import { connectDatabase, getDb } from "@/server/db";
+import { generateSchedule } from "@/server/recurring-schedule";
 import { discoverShifts } from "@/server/shift-discovery";
 import { addShiftNote, closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
 import { cancelSignup, createSignup } from "@/server/signups";
@@ -580,6 +581,102 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       ]) {
         await expect(discoverShifts(coordinator, filters)).rejects.toMatchObject({ code: "VALIDATION" });
       }
+    });
+  });
+
+  describe("Recurring schedules", () => {
+    const pattern = {
+      from: "2027-04-05", to: "2027-04-26", weekday: 1, startTime: "09:30",
+      durationMinutes: 90, location: "  Community Hall  ", requiredHeadcount: 4,
+    };
+
+    test("reports holiday and occupied slots, and reruns preserve earlier shifts and events", async () => {
+      const { program_id: programId } = await addEmptyShift("Recurring workshop", new Date("2027-04-04T09:00:00Z"));
+      const existing = await createShift(coordinator, programId, {
+        date: "2027-04-19", startTime: "09:30", durationMinutes: 75, location: "Existing shift", requiredHeadcount: 3,
+      });
+      const input = { ...pattern, holidays: ["2027-04-12", "2027-04-13"] };
+      const result = await generateSchedule(coordinator, programId, input);
+      expect(result.created.map(({ date, starts_at, ends_at, location, required_headcount }) => ({
+        date, start: starts_at.toISOString(), end: ends_at.toISOString(), location, required_headcount,
+      }))).toEqual([
+        { date: "2027-04-05", start: "2027-04-05T04:00:00.000Z", end: "2027-04-05T05:30:00.000Z", location: "Community Hall", required_headcount: 4 },
+        { date: "2027-04-26", start: "2027-04-26T04:00:00.000Z", end: "2027-04-26T05:30:00.000Z", location: "Community Hall", required_headcount: 4 },
+      ]);
+      expect(result.skipped).toEqual([
+        { date: "2027-04-12", reason: "holiday" },
+        { date: "2027-04-19", reason: "already_exists" },
+      ]);
+      expect(await generateSchedule(coordinator, programId, input)).toEqual({
+        created: [],
+        skipped: [
+          { date: "2027-04-05", reason: "already_exists" },
+          { date: "2027-04-12", reason: "holiday" },
+          { date: "2027-04-19", reason: "already_exists" },
+          { date: "2027-04-26", reason: "already_exists" },
+        ],
+      });
+      const sql = getDb();
+      expect(await sql`SELECT location, duration_minutes FROM public.shifts WHERE id = ${existing.id}`)
+        .toEqual([{ location: "Existing shift", duration_minutes: 75 }]);
+      expect(await sql`
+        SELECT shift_id, type, actor_id FROM public.shift_events
+        WHERE shift_id IN ${sql(result.created.map(({ id }) => id))} ORDER BY shift_id
+      `).toEqual(result.created.map(({ id }) => id).sort().map((id) => ({
+        shift_id: id, type: "created", actor_id: coordinator.id,
+      })));
+      await deleteShift(coordinator, result.created[0].id);
+      expect((await generateSchedule(coordinator, programId, input)).created.map(({ date }) => date)).toEqual(["2027-04-05"]);
+    });
+
+    test("uses local clock time across daylight saving and rejects a nonexistent occurrence before writing", async () => {
+      const { program_id: programId } = await addEmptyShift("DST workshop", new Date("2025-03-01T09:00:00Z"));
+      const originalZone = process.env.ORG_TIMEZONE;
+      vi.stubEnv("ORG_TIMEZONE", "America/New_York");
+      try {
+        const input = { ...pattern, from: "2025-03-02", to: "2025-03-16", weekday: 7, startTime: "09:00" };
+        const result = await generateSchedule(coordinator, programId, input);
+        expect(result.created.map(({ starts_at }) => starts_at.toISOString())).toEqual([
+          "2025-03-02T14:00:00.000Z", "2025-03-09T13:00:00.000Z", "2025-03-16T13:00:00.000Z",
+        ]);
+        await expect(generateSchedule(coordinator, programId, { ...input, startTime: "02:30" })).rejects.toMatchObject({
+          code: "VALIDATION", fields: { startTime: [expect.stringContaining("2025-03-09")] },
+        });
+        const sql = getDb();
+        expect(await sql`SELECT count(*)::int AS count FROM public.shifts WHERE program_id = ${programId}`).toEqual([{ count: 4 }]);
+        const excludingGap = await generateSchedule(coordinator, programId, {
+          ...input, startTime: "02:30", holidays: ["2025-03-09"],
+        });
+        expect(excludingGap.created.map(({ date }) => date)).toEqual(["2025-03-02", "2025-03-16"]);
+        expect(excludingGap.skipped).toEqual([{ date: "2025-03-09", reason: "holiday" }]);
+      } finally {
+        vi.stubEnv("ORG_TIMEZONE", originalZone);
+      }
+    });
+
+    test("validates access and ranges and rolls back the batch if a creation event fails", async () => {
+      const { program_id: programId, id: originalShift } = await addEmptyShift("Schedule rollback", new Date("2027-04-04T10:00:00Z"));
+      await expect(generateSchedule(volunteer, programId, pattern)).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(generateSchedule(coordinator, randomUUID(), pattern)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      for (const input of [
+        { ...pattern, to: "2027-04-04" }, { ...pattern, to: "2029-04-05" },
+        { ...pattern, weekday: 0 }, { ...pattern, holidays: ["2027-04-31"] }, { ...pattern, state: "open" },
+      ]) {
+        await expect(generateSchedule(coordinator, programId, input)).rejects.toMatchObject({ code: "VALIDATION" });
+      }
+      expect(await generateSchedule(coordinator, programId, { ...pattern, from: "2027-04-06", to: "2027-04-06" }))
+        .toEqual({ created: [], skipped: [] });
+      const sql = getDb();
+      await sql`
+        ALTER TABLE public.shift_events ADD CONSTRAINT test_generator_event_failure CHECK (type <> 'created') NOT VALID
+      `;
+      try {
+        await expect(generateSchedule(coordinator, programId, pattern))
+          .rejects.toMatchObject({ constraint_name: "test_generator_event_failure" });
+      } finally {
+        await sql`ALTER TABLE public.shift_events DROP CONSTRAINT test_generator_event_failure`;
+      }
+      expect(await sql`SELECT id FROM public.shifts WHERE program_id = ${programId}`).toEqual([{ id: originalShift }]);
     });
   });
 });

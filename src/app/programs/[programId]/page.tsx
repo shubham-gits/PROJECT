@@ -13,6 +13,7 @@ import { listProgramShifts } from "@/server/shifts";
 
 import { DeleteShiftButton } from "./delete-shift-button";
 import { MemberManager } from "./member-manager";
+import { RecurringScheduleForm } from "./recurring-schedule-form";
 import { ShiftForm } from "./shift-form";
 
 export const metadata: Metadata = { title: "Program details | Volunteer Scheduling" };
@@ -105,7 +106,12 @@ export default async function ProgramDetailsPage({
               })}
             </ul>
           )}
-          {coordinator && <ShiftForm programId={program.id} timeZone={timeZone} />}
+          {coordinator && (
+            <div className="min-w-0 space-y-5">
+              <ShiftForm programId={program.id} timeZone={timeZone} />
+              {!program.archived_at && <RecurringScheduleForm programId={program.id} timeZone={timeZone} />}
+            </div>
+          )}
         </div>
       </section>
 
