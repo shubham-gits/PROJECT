@@ -103,3 +103,7 @@ Offset pagination supports numbered pages. PostgreSQL applies the search and fil
 Date filters include the selected calendar dates in `ORG_TIMEZONE`. Date sorting is chronological, and start-time sorting compares the local clock time across dates. Archived programs stay out of general results. An explicit program filter can include an archived program when the caller has access.
 
 The Shifts screen keeps its applied filters in the URL. Applying filters starts at page one, and page links carry the current filters forward. Each page uses the shared server query and receives only the requested results.
+
+## Decision 17 · Store coordinator notes as timeline events
+
+Each note uses the existing append-only event table, so PostgreSQL applies the same immutability rule and keeps the author and timestamp. Coordinators can add a note after closure to record what happened once the roster is locked. Shift detail access also governs timeline access, and the page renders notes as plain text.

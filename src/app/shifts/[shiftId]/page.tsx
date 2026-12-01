@@ -10,6 +10,8 @@ import { listMembers } from "@/server/memberships";
 import { getShiftDetails } from "@/server/shifts";
 
 import { ShiftActions } from "./shift-actions";
+import { ShiftNoteForm } from "./shift-note-form";
+import { ShiftTimeline } from "./shift-timeline";
 
 export const metadata: Metadata = { title: "Shift details | Volunteer Scheduling" };
 
@@ -18,7 +20,7 @@ export default async function ShiftDetailsPage({ params }: { params: Promise<{ s
   if (!user) redirect("/login");
 
   const { shiftId } = await params;
-  const { shift, signups } = await getShiftDetails(user, shiftId).catch((error: unknown) => {
+  const { shift, signups, events } = await getShiftDetails(user, shiftId).catch((error: unknown) => {
     if (error instanceof DomainError && error.code === "NOT_FOUND") notFound();
     throw error;
   });
@@ -60,6 +62,9 @@ export default async function ShiftDetailsPage({ params }: { params: Promise<{ s
         candidates={candidates}
         signups={signupRows}
       />
+      <ShiftTimeline events={events} timeZone={timeZone}>
+        {coordinator && <ShiftNoteForm shiftId={shift.id} />}
+      </ShiftTimeline>
     </main>
   );
 }

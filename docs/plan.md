@@ -39,6 +39,8 @@
 
 20. Added the Shifts screen for both roles with URL-based filters. I verified the result count across pages, the filter reset, and scoped program options. Shift history and coordinator notes come next.
 
+21. Completed Phase 6 with a read-only shift timeline and coordinator notes. I verified event order, membership scope, validation, and plain-text rendering in the production build. Recurring scheduling starts Phase 7.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

@@ -30,6 +30,16 @@ export type ShiftSummary = Pick<Shift, "id" | "starts_at" | "ends_at" | "duratio
 type ProgramShift = ShiftSummary & { start_date: string; start_time: string };
 type ShiftDetail = ShiftSummary & { program_id: string; program_name: string; archived_at: Date | null };
 type ActiveSignup = { id: string; volunteer_id: string; name: string; email: string | null };
+export type ShiftTimelineEvent = {
+  id: string;
+  type: "created" | "updated" | "signup" | "cancellation" | "state_changed" | "closed" | "note";
+  created_at: Date;
+  actor_name: string;
+  volunteer_name: string | null;
+  from_state: ShiftState | null;
+  to_state: ShiftState | null;
+  note: string | null;
+};
 
 const shiftInput = z.strictObject({
   date: calendarDateInput,
@@ -43,6 +53,10 @@ const shiftChanges = shiftInput.partial().refine(
   "Provide at least one shift field to update.",
 );
 const emptyInput = z.strictObject({}).optional();
+const noteInput = z.strictObject({
+  note: z.string().trim().min(1, "Enter a note.").max(2000, "Enter at most 2,000 characters.")
+    .refine((note) => !note.includes("\0"), "Enter a plain-text note."),
+});
 const shiftIdInput = z.uuid();
 const shiftColumns = [
   "id", "program_id", "starts_at", "ends_at", "duration_minutes", "location", "required_headcount",
@@ -168,16 +182,29 @@ export async function getShiftDetails(actor: Account, id: string) {
   `;
   if (!shift) throw new DomainError("NOT_FOUND");
 
-  const signups = await sql<ActiveSignup[]>`
-    SELECT signups.id, signups.volunteer_id, users.name,
-           CASE WHEN ${coordinator} THEN users.email::text END AS email
-    FROM public.signups
-    JOIN public.users ON users.id = signups.volunteer_id
-    WHERE signups.shift_id = ${shiftId} AND signups.status = 'active'
-      AND (${coordinator} OR signups.volunteer_id = ${actor.id})
-    ORDER BY users.name, signups.id
-  `;
-  return { shift, signups };
+  const [signups, events] = await Promise.all([
+    sql<ActiveSignup[]>`
+      SELECT signups.id, signups.volunteer_id, users.name,
+             CASE WHEN ${coordinator} THEN users.email::text END AS email
+      FROM public.signups
+      JOIN public.users ON users.id = signups.volunteer_id
+      WHERE signups.shift_id = ${shiftId} AND signups.status = 'active'
+        AND (${coordinator} OR signups.volunteer_id = ${actor.id})
+      ORDER BY users.name, signups.id
+    `,
+    sql<ShiftTimelineEvent[]>`
+      SELECT events.id, events.type, events.created_at, actors.name AS actor_name,
+             volunteers.name AS volunteer_name, events.from_state, events.to_state, events.note
+      FROM public.shift_events AS events
+      JOIN public.users AS actors ON actors.id = events.actor_id
+      LEFT JOIN public.users AS volunteers ON volunteers.id = events.volunteer_id
+      WHERE events.shift_id = ${shiftId}
+      ORDER BY events.created_at,
+               CASE events.type WHEN 'created' THEN 0 WHEN 'state_changed' THEN 2 ELSE 1 END,
+               events.id
+    `,
+  ]);
+  return { shift, signups, events };
 }
 
 export async function createShift(actor: Account, id: string, input: unknown): Promise<Shift> {
@@ -331,5 +358,21 @@ export async function closeShift(actor: Account, id: string, input?: unknown) {
     `;
     await recordShiftStateChange(sql, { shiftId, actorId: actor.id, from: before.state, to: "closed", changedAt });
     return closed;
+  });
+}
+
+export async function addShiftNote(actor: Account, id: string, input: unknown) {
+  requireRole(actor, "coordinator");
+  const shiftId = requireShiftId(id);
+  const { note } = validateInput(noteInput, input);
+
+  return tx(async (sql) => {
+    await lockShift(sql, shiftId);
+    const [event] = await sql<Pick<ShiftTimelineEvent, "id" | "type" | "created_at" | "note">[]>`
+      INSERT INTO public.shift_events (shift_id, type, actor_id, note, created_at)
+      VALUES (${shiftId}, 'note', ${actor.id}, ${note}, ${now()})
+      RETURNING id, type, note, created_at
+    `;
+    return event;
   });
 }

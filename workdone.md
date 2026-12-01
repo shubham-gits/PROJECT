@@ -220,6 +220,12 @@ The Shifts page is available to coordinators and volunteers. It uses the server-
 
 I verified the combined filters, both pages of a 12-result search, and membership-scoped results and program options in the browser. Testing caught dropdowns retaining their display values after a reset. Clear filters now resets results and controls, including edits that have not been applied. Production HTTP checks covered date validation, an empty result, and recovery from an out-of-range page. Lint, type checking, all 34 tests, and the production build passed.
 
+## 44. Complete Phase 6 with the shift timeline
+
+Shift details show all seven event types in chronological order, with the actor, time, affected volunteer, or fill-state transition as applicable. Coordinators can append plain-text notes, including after closure. Volunteers can read the timeline of shifts in their programs.
+
+I verified both roles in the browser, including note validation, multiline rendering, and the absence of edit and delete controls. PostgreSQL tests verified all seven event types and their order. Production HTTP checks covered membership scope, coordinator-only note creation, and escaped note text. Lint, type checking, all 35 tests, and the production build passed.
+
 ## Next checkpoint
 
-Add the read-only shift timeline and the coordinator note form to complete Phase 6.
+Start Phase 7 with the recurring shift generator and its created and skipped dates.

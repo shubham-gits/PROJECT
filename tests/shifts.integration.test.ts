@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 import type { Account } from "@/server/auth/access";
 import { connectDatabase, getDb } from "@/server/db";
 import { discoverShifts } from "@/server/shift-discovery";
-import { closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
+import { addShiftNote, closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
 import { cancelSignup, createSignup } from "@/server/signups";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
@@ -457,6 +457,48 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await sql`SELECT type FROM public.shift_events WHERE shift_id = ${shift.id} ORDER BY type`).toEqual([
       { type: "signup" }, { type: "state_changed" },
     ]);
+  });
+
+  test("reads every timeline event in order and appends coordinator notes to a Closed shift", async () => {
+    const { program_id: programId, id: emptyShiftId } = await addEmptyShift("Timeline program", new Date("2027-03-10T02:00:00Z"));
+    const outsider = await addVolunteer("timeline-outsider");
+    await addProgramMembers(programId, volunteer);
+    expect((await getShiftDetails(volunteer, emptyShiftId)).events).toEqual([]);
+
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-03-10T02:00:00Z") });
+    const shift = await createShift(coordinator, programId, {
+      date: "2027-03-10", startTime: "09:00", durationMinutes: 60, location: "Workshop", requiredHeadcount: 1,
+    });
+    vi.setSystemTime(new Date("2027-03-10T02:00:01Z"));
+    await updateShift(coordinator, shift.id, { location: "Tool shed" });
+    vi.setSystemTime(new Date("2027-03-10T02:00:02Z"));
+    const signup = await createSignup(coordinator, shift.id, { volunteerId: volunteer.id });
+    vi.setSystemTime(new Date("2027-03-10T02:00:03Z"));
+    await cancelSignup(volunteer, signup.id);
+    vi.setSystemTime(shift.ends_at);
+    await closeShift(coordinator, shift.id);
+
+    await expect(addShiftNote(volunteer, shift.id, { note: "Attempted note" })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(getShiftDetails(outsider, shift.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    for (const body of [{ note: "   " }, { note: "long".repeat(501) }, { note: "note", type: "updated" }]) {
+      await expect(addShiftNote(coordinator, shift.id, body)).rejects.toMatchObject({ code: "VALIDATION" });
+    }
+    vi.setSystemTime(new Date(shift.ends_at.getTime() + 1000));
+    const note = "Check <strong>stock</strong>\nKeep this line break.";
+    const event = await addShiftNote(coordinator, shift.id, { note: `  ${note}  ` });
+    const { events } = await getShiftDetails(volunteer, shift.id);
+    expect(events.map(({ type }) => type)).toEqual([
+      "created", "updated", "signup", "state_changed", "cancellation", "state_changed", "closed", "state_changed", "note",
+    ]);
+    expect(events[2]).toMatchObject({ actor_name: coordinator.name, volunteer_name: volunteer.name });
+    expect(events[3]).toMatchObject({ from_state: "open", to_state: "filled" });
+    expect(events[4]).toMatchObject({ actor_name: volunteer.name, volunteer_name: volunteer.name });
+    expect(events[7]).toMatchObject({ from_state: "open", to_state: "closed" });
+    expect(events[8]).toMatchObject({ id: event.id, actor_name: coordinator.name, note });
+    expect(events[8]).not.toHaveProperty("email");
+
+    await deleteShift(coordinator, emptyShiftId);
+    await expect(addShiftNote(coordinator, emptyShiftId, { note: "Deleted shift" })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   describe("Shift discovery", () => {
