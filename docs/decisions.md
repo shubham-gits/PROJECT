@@ -119,3 +119,27 @@ The generator shares the same insert and creation-event logic as a one-off shift
 The roster sums active signup minutes for current members, including minutes on Closed shifts. It rounds each volunteer’s total to two decimal places after dividing by 60. Archived programs remain available for export to coordinators.
 
 Text cells are quoted, and embedded quotes are doubled. A cell that starts with `=`, `+`, `-`, or `@` after leading whitespace gets an apostrophe before the original text. A legitimate name starting with a plus or minus therefore has an extra apostrophe in the raw CSV.
+
+## Decision 20 · Share the alert window between reads and resets
+
+PostgreSQL compares each shift’s local start date with the reference date in `ORG_TIMEZONE`. The date difference must be zero through three days, and the shift’s end time must be later than the reference time. The list and the existing dismissal reset use the same predicate.
+
+The list uses the derived fill state and hides dismissed shifts globally. It excludes archived programs and checks volunteer membership in the same query as the matching shifts.
+
+## Decision 21 · Serialize global dismissal with shift changes
+
+Dismissal takes the same shift lock as signup, cancellation, and editing before checking current eligibility. One row records the first coordinator and dismissal time. A repeat returns `204` and preserves that record. An existing shift outside the current eligibility rules also returns `204` with zero inserted rows.
+
+The badge count and list share the eligibility query. Both reflect a global dismissal and the reset after a Filled shift loses a signup in the alert window.
+
+## Decision 22 · Use local weeks and one scope for dashboard metrics
+
+The dashboard uses Monday through Sunday in `ORG_TIMEZONE`. Scheduled start dates drive the shift totals and breakdowns, and Open means zero active signups. The closure total uses `closed_at`, so it can include shifts scheduled before this week. Signup totals use `created_at` and include previously cancelled signups on visible shifts.
+
+The default scope uses active programs and shifts without a deletion record. Coordinators see all programs in that scope, and volunteers see the ones they belong to. One SQL statement applies this scope to all the aggregates so the response reflects a single database snapshot.
+
+## Decision 23 · Make the Dashboard the signed-in landing view
+
+Both roles go to the Dashboard after sign-in so the weekly figures are the first view they see. The navigation links to Programs for coordinators and My Programs for volunteers. The dashboard charts use CSS bars alongside visible counts and date labels.
+
+The navigation renders the alert count on the server. Dismissal uses the same refresh as the shift signup controls, so the current page and its header update together after the mutation.

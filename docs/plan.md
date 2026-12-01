@@ -47,6 +47,14 @@
 
 24. Completed Phase 7 with the coordinator roster CSV. I verified signup totals, CSV formatting, program scope, and the browser download. Phase 8 starts with the alert query.
 
+25. Started Phase 8 with the alert API and a shared local-date rule for reading alerts and resetting dismissals. I verified the day boundaries, membership scope, and signed-out access. Dismissal and the badge count come next.
+
+26. Added coordinator dismissal and the role-scoped count for the navigation badge. I verified that a cancellation on a Filled shift restores the alert and count for both roles. The dashboard queries come next.
+
+27. Added the dashboard endpoint with weekly totals, both breakdowns, and eight weeks of signup counts. I verified reporting boundaries and role scope. The Alerts page and navigation badge come next.
+
+28. Completed Phase 8 with the signed-in Dashboard and Alerts page. I verified both roles in Chrome, including the badge changing after dismissal and cancellation. Phase 9 starts with the demo seed data.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

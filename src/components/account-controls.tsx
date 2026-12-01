@@ -3,7 +3,6 @@
 import { LogOut } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { accountDestination } from "@/lib/account-destination";
 import type { Role } from "@/server/auth/access";
 
 type Action = "login" | "register" | "logout";
@@ -38,7 +37,7 @@ function useAccountAction(action: Action) {
         }
         const role = result?.user?.role;
         if (role === "volunteer" || role === "coordinator") {
-          window.location.replace(accountDestination(role));
+          window.location.replace("/dashboard");
           return;
         }
       }

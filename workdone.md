@@ -244,6 +244,30 @@ Coordinators can download the program roster from the Members section. The expor
 
 PostgreSQL tests covered Closed shifts, cancellations, other programs, former members, zero hours, CSV escaping, and access. I verified the download and its contents in Chrome and repeated the recurring schedule walkthrough against the production build. Lint, type checking, all 39 tests, and the production build passed.
 
+## 48. Start Phase 8 with the understaffed alert query
+
+The alerts API lists Open and Partially Filled shifts that start today through local day three and are still upcoming or in progress. Coordinators see eligible shifts across active programs. Volunteers see eligible shifts in their own programs. A stored dismissal hides the shift for both roles.
+
+PostgreSQL tests covered both local-midnight boundaries, the exact shift end time, all fill states, archived and deleted records, and membership scope. Existing tests verified that editing or cancelling still clears a dismissal under the same window rule. Production HTTP checks covered both roles and signed-out access. Lint, type checking, all 40 tests, and the production build passed.
+
+## 49. Add global alert dismissal and the badge count query
+
+The coordinator dismissal endpoint records one dismissal per eligible shift. The list and badge count use the same filters for the local date window, fill state, archive status, program membership, and dismissals.
+
+The alert lifecycle test verified that both roles lose the alert after dismissal and see it again when cancellation makes a Filled shift understaffed. It also checked repeat requests, a shift outside the window, coordinator permissions, and the same-origin requirement. Lint, type checking, all 41 tests, and the production build passed.
+
+## 50. Add the weekly dashboard query and signup history
+
+The dashboard API returns the four weekly totals, breakdowns by fill state and program, and one signup count for each of the past eight weeks including the current week. `generate_series` supplies each Monday and the left join fills empty weeks with zero.
+
+The PostgreSQL test covered the local Monday and Sunday boundaries, a prior-week shift closed this week, cancelled signups, and program scope. Production HTTP checks verified the payload for a coordinator, a program member, and a volunteer without memberships. Lint, type checking, all 42 tests, and the production build passed.
+
+## 51. Complete Phase 8 with the Dashboard and Alerts screens
+
+Both roles land on the Dashboard after sign-in. The page shows the weekly totals, breakdowns by fill state and program, and the eight weeks of signup counts. The Alerts page links to each understaffed shift, and its navigation badge shows the count for the signed-in account. Coordinators can dismiss an alert from the list.
+
+I verified both sign-in flows, role scope, dismissal and retry, badge updates, alert reappearance after cancellation, and zero values for an account with no programs. Chrome checks covered desktop and mobile layouts. Lint, type checking, all 42 tests, and the production build passed.
+
 ## Next checkpoint
 
-Start Phase 8 with the coordinator alert query for understaffed shifts in the local date window.
+Start Phase 9 with demo seed data relative to the current date.
