@@ -11,6 +11,8 @@
 
 6. Started Phase 2 with the volunteer registration service. I verified the password hash, the fixed role, and duplicate email handling. Sign-in and its database-backed rate limit are next.
 
+7. Completed Phase 2 with registration, sign-in, signed sessions, current-role checks, and origin validation. I verified the coordinator seed locally, applied the rate-limit migration to Supabase, and tested the production auth endpoints. Program services and membership workflows come next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

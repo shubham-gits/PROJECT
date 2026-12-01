@@ -1,6 +1,6 @@
 # Schema
 
-I built the database in five numbered migrations. The migration runner applies them in order and records each filename and application time in `schema_migrations`.
+I built the database in numbered migrations. The migration runner applies them in order and records each filename and application time in `schema_migrations`.
 
 ## Tables
 
@@ -13,6 +13,7 @@ I built the database in five numbered migrations. The migration runner applies t
 | `signups` | `id`, `shift_id`, `volunteer_id`, `created_by`, and `cancelled_by` UUID, `status` text, `during` `tstzrange`, `cancelled_at` and `created_at` `timestamptz`. |
 | `shift_events` | `id`, `shift_id`, `actor_id`, `volunteer_id`, and `signup_id` UUID, `type`, `from_state`, `to_state`, and `note` text, `created_at` `timestamptz`. |
 | `alert_dismissals` | `shift_id` UUID primary key, `dismissed_by` UUID, `dismissed_at` `timestamptz`. |
+| `login_attempts` | `email` `citext` primary key, `window_started_at` `timestamptz`, `failures` integer. |
 | `schema_migrations` | `filename` text primary key and `applied_at` `timestamptz`. |
 
 A program has many shifts. A shift has many signups and timeline events, and at most one alert dismissal. `program_members` joins users and programs many to many. Signups preserve which volunteer joined and who acted. Timeline events always have an actor and can reference a volunteer or signup. Foreign keys restrict parent deletion to preserve history.
@@ -24,6 +25,8 @@ A program has many shifts. A shift has many signups and timeline events, and at 
 - Triggers protect the timeline from edits, deletions, and truncation. `state_changed` events carry both states. The other event types leave the state fields empty.
 - Row-level security is enabled on every project table. The `shift_status` view applies the caller's permissions. I verified that Supabase's API roles could neither read project rows nor insert data while the app connection could read and write.
 - The application handles identity, role and membership checks, signup capacity, and lifecycle rules. Signup will lock the shift and re-read the active count inside the transaction. Lifecycle writes will record timeline events in the same transaction as the change.
+
+Sign-in attempts are keyed by email and can exist before an account exists. PostgreSQL serializes attempts for the same address. The app resets the counter on successful sign-in or when a new 15-minute window starts.
 
 ## Copied and derived values
 

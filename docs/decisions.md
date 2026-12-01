@@ -11,7 +11,7 @@ I chose to run the scheduling integrity tests with Vitest against a disposable P
 
 Preventing overbooking depends on PostgreSQL row locks and transaction behavior. Preventing overlapping signups depends on a PostgreSQL exclusion constraint. The integration tests need real migrations and separate connections to verify both behaviors. That adds a database setup step locally and in CI.
 
-The integration tests are planned. The current Vitest suite covers the shared UI utility, clock and error responses.
+CI is configured to run the auth integration tests against PostgreSQL. I ran the same suite locally with a disposable test database. The scheduling lifecycle tests are planned for Phase 5.
 
 ## Decision 2 · Bundle Supabase’s public root CA
 
@@ -49,3 +49,11 @@ I considered storing the fill state on each shift. That would make reads cheaper
 ## Decision 6 · Assign the volunteer role in registration
 
 I gave self-registration one account type, volunteer. A role field would require a separate approval flow for coordinator access. The service validates the request and sets the role in the database insert. I will create coordinator accounts through the seed script.
+
+## Decision 7 · Load the current role for each signed session
+
+I considered storing the role in the session cookie to save a lookup. With that approach, a demotion could take until the cookie expired to take effect. The seven-day session holds the user ID and expiration. Each authenticated request reads the current account and role from PostgreSQL. I verified with the same cookie that coordinator access changes as soon as the database role changes.
+
+## Decision 8 · Store sign-in limits in PostgreSQL
+
+A process-local counter would give each serverless instance its own limit. I store failed attempts by case-insensitive email in PostgreSQL and hold the counter row locked during verification. Five failures in 15 minutes trigger a 429 on the next attempt. A successful login clears the counter. I verified the limit across email case variants and at the window boundary.

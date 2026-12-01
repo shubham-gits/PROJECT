@@ -128,6 +128,18 @@ I switched the shift status view to an indexed per-shift count after measuring t
 
 I added the volunteer registration service and the `EMAIL_IN_USE` response. I verified cost-12 bcrypt hashes, case-insensitive duplicate handling, and the fixed volunteer role on local PostgreSQL 16. The new tests reject attempts to supply a role or a password that bcrypt would truncate. Lint, type checking, and all seven tests passed.
 
+## 28. Add sign-in and database-backed rate limiting
+
+I added bcrypt verification with the same response for an incorrect password or unrecognized email. I verified five failures per address in a 15-minute window, including case variants and the exact time the window resets. I applied migration `0006` to Supabase and verified that the app could read and write the counter while API roles could see no rows. The hosted probe was rolled back.
+
+## 29. Add signed sessions and access guards
+
+I added the registration, login, logout, and profile routes. The signed session cookie carries the user ID and expiry. I verified cross-site write rejection, expiry, logout, and immediate role changes. The guard tests returned 403 for a volunteer attempting coordinator access and 404 for a program outside their membership.
+
+## 30. Verify Phase 2 and seed coordinators locally
+
+I added the seed script and verified that two coordinator accounts are created on local PostgreSQL. Rerunning the script preserves their existing hashes. Lint, type checking, all 12 tests, and the production build passed. I also verified the auth routes over HTTP in the production build using `localhost` and `127.0.0.1`.
+
 ## Next checkpoint
 
-Build sign-in with a uniform credential error and database-backed rate limiting.
+Start Phase 3 with program creation, editing, archive and restore.
