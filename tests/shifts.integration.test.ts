@@ -2,10 +2,16 @@ import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
+import { NextRequest, NextResponse } from "next/server";
 import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
+import { POST as postAlertDismissal } from "@/app/api/alerts/[shiftId]/dismiss/route";
+import { GET as getAlerts } from "@/app/api/alerts/route";
+import { GET as getDashboard } from "@/app/api/dashboard/route";
+import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
+import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
 import { generateSchedule } from "@/server/recurring-schedule";
 import { discoverShifts } from "@/server/shift-discovery";
@@ -14,6 +20,17 @@ import { cancelSignup, createSignup } from "@/server/signups";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const run = promisify(execFile);
+const alertOrigin = "https://schedule.example.invalid";
+
+async function sessionRequest(path: string, actor?: Account, init?: Pick<RequestInit, "method" | "headers" | "body">) {
+  const headers = new Headers(init?.headers);
+  if (actor) {
+    const session = new NextResponse();
+    await setSession(session, actor.id);
+    headers.set("Cookie", session.headers.get("Set-Cookie")?.split(";")[0] ?? "");
+  }
+  return new NextRequest(alertOrigin + path, { ...init, headers });
+}
 
 describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
   const databaseName = "shifts_" + randomUUID().replaceAll("-", "");
@@ -33,6 +50,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     url.pathname = "/" + databaseName;
     vi.stubEnv("DATABASE_URL", url.href);
     vi.stubEnv("ORG_TIMEZONE", "Asia/Kolkata");
+    vi.stubEnv("SESSION_SECRET", "fixture-secret-for-shift-tests-at-least-32-bytes");
     await run(process.execPath, ["--experimental-strip-types", "scripts/migrate.ts"], {
       env: { ...process.env, DIRECT_URL: url.href },
       timeout: 30_000,
@@ -84,9 +102,14 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       INSERT INTO public.programs (name, description, created_by)
       VALUES (${name}, 'Fixture', ${coordinator.id}) RETURNING id
     `;
+    return addProgramShift(program.id, startsAt, headcount);
+  }
+
+  async function addProgramShift(programId: string, startsAt: Date, headcount = 1) {
+    const sql = getDb();
     const [shift] = await sql<{ id: string; program_id: string }[]>`
       INSERT INTO public.shifts (program_id, starts_at, ends_at, duration_minutes, location, required_headcount, created_by)
-      VALUES (${program.id}, ${startsAt}, ${startsAt}::timestamptz + interval '1 hour', 60, 'Fixture', ${headcount}, ${coordinator.id})
+      VALUES (${programId}, ${startsAt}, ${startsAt}::timestamptz + interval '1 hour', 60, 'Fixture', ${headcount}, ${coordinator.id})
       RETURNING id, program_id
     `;
     return shift;
@@ -677,6 +700,170 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
         await sql`ALTER TABLE public.shift_events DROP CONSTRAINT test_generator_event_failure`;
       }
       expect(await sql`SELECT id FROM public.shifts WHERE program_id = ${programId}`).toEqual([{ id: originalShift }]);
+    });
+  });
+
+  test("lists current understaffed alerts for the signed-in user's programs", async () => {
+    const reference = new Date("2031-11-30T18:40:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: reference });
+    const alertShift = (name: string, time: string, headcount?: number) => addEmptyShift(name, new Date(time), headcount);
+    await alertShift("Previous local day", "2031-11-30T18:29:59Z");
+    const first = await alertShift("Local midnight", "2031-11-30T18:30:00Z");
+    const ended = await alertShift("Exact end", "2031-11-30T18:35:00Z");
+    const filled = await alertShift("Filled alert candidate", "2031-12-01T09:00:00Z");
+    const closed = await alertShift("Closed alert candidate", "2031-12-01T11:00:00Z");
+    const deleted = await alertShift("Deleted alert candidate", "2031-12-01T12:00:00Z");
+    const archived = await alertShift("Archived alert candidate", "2031-12-02T10:00:00Z");
+    const other = await alertShift("Other program alert", "2031-12-03T09:00:00Z");
+    const dismissed = await alertShift("Dismissed alert candidate", "2031-12-03T12:00:00Z");
+    const last = await alertShift("End of local day three", "2031-12-04T18:29:59Z", 2);
+    await alertShift("Start of local day four", "2031-12-04T18:30:00Z");
+
+    for (const shift of [first, last, filled, archived, dismissed]) {
+      await addProgramMembers(shift.program_id, volunteer);
+    }
+    await createSignup(volunteer, filled.id);
+    await createSignup(volunteer, last.id);
+    const sql = getDb();
+    await sql`UPDATE public.shifts SET duration_minutes = 5, ends_at = ${reference} WHERE id = ${ended.id}`;
+    await sql`UPDATE public.shifts SET closed_at = ends_at, closed_by = ${coordinator.id} WHERE id = ${closed.id}`;
+    await sql`UPDATE public.shifts SET deleted_at = ${reference} WHERE id = ${deleted.id}`;
+    await sql`UPDATE public.programs SET archived_at = ${reference} WHERE id = ${archived.program_id}`;
+    await sql`INSERT INTO public.alert_dismissals (shift_id, dismissed_by) VALUES (${dismissed.id}, ${coordinator.id})`;
+
+    expect((await getAlerts(await sessionRequest("/api/alerts"))).status).toBe(401);
+    const forCoordinator = await getAlerts(await sessionRequest("/api/alerts", coordinator));
+    expect(forCoordinator.status).toBe(200);
+    expect(forCoordinator.headers.get("Cache-Control")).toBe("no-store");
+    expect(await forCoordinator.json()).toEqual({ items: [
+      expect.objectContaining({ id: first.id, state: "open", signup_count: "0" }),
+      expect.objectContaining({ id: other.id, state: "open" }),
+      expect.objectContaining({ id: last.id, state: "partial", signup_count: "1", required_headcount: 2 }),
+    ] });
+    const forVolunteer = await getAlerts(await sessionRequest("/api/alerts", volunteer));
+    expect(forVolunteer.status).toBe(200);
+    expect(await forVolunteer.json()).toEqual({ items: [
+      expect.objectContaining({ id: first.id, program_id: first.program_id }),
+      expect.objectContaining({ id: last.id, program_id: last.program_id }),
+    ] });
+    const noMember = await addVolunteer("alert-no-membership");
+    const noMembership = await getAlerts(await sessionRequest("/api/alerts", noMember));
+    expect(await noMembership.json()).toEqual({ items: [] });
+    expect(await Promise.all([countAlerts(coordinator), countAlerts(volunteer), countAlerts(noMember)]))
+      .toEqual([3, 2, 0]);
+  });
+
+  test("dismisses an alert globally and restores the badge count after a Filled shift loses a signup", async () => {
+    const dismissedAt = new Date("2032-10-29T08:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: dismissedAt });
+    const shift = await addEmptyShift("Dismiss and restore", new Date("2032-10-30T08:00:00Z"));
+    const dayFour = await addEmptyShift("Ineligible dismissal", new Date("2032-11-02T08:00:00Z"));
+    await addProgramMembers(shift.program_id, volunteer);
+    const sql = getDb();
+    const [otherCoordinator] = await sql<Account[]>`
+      INSERT INTO public.users (email, name, password_hash, role)
+      VALUES ('second-coordinator@example.invalid', 'Second Coordinator', 'test fixture', 'coordinator')
+      RETURNING id, email, name, role
+    `;
+    const dismiss = async (actor?: Account, id = shift.id, origin = alertOrigin, body?: string) => {
+      const request = await sessionRequest(`/api/alerts/${id}/dismiss`, actor, {
+        method: "POST", headers: { Origin: origin }, body,
+      });
+      return postAlertDismissal(request, { params: Promise.resolve({ shiftId: id }) });
+    };
+    expect(await Promise.all([countAlerts(coordinator), countAlerts(volunteer)])).toEqual([1, 1]);
+    expect((await dismiss()).status).toBe(401);
+    expect((await dismiss(volunteer)).status).toBe(403);
+    expect((await dismiss(coordinator, shift.id, "https://elsewhere.example.invalid")).status).toBe(403);
+    expect((await dismiss(coordinator, randomUUID())).status).toBe(404);
+    expect((await dismiss(coordinator, shift.id, alertOrigin, '{"extra":true}')).status).toBe(400);
+    expect((await dismiss(coordinator, dayFour.id)).status).toBe(204);
+    expect(await sql`SELECT shift_id FROM public.alert_dismissals WHERE shift_id IN (${shift.id}, ${dayFour.id})`).toEqual([]);
+
+    expect((await dismiss(coordinator)).status).toBe(204);
+    vi.setSystemTime(new Date("2032-10-29T08:02:00Z"));
+    expect((await dismiss(otherCoordinator)).status).toBe(204);
+    expect(await sql`SELECT dismissed_by, dismissed_at FROM public.alert_dismissals WHERE shift_id = ${shift.id}`)
+      .toEqual([{ dismissed_by: coordinator.id, dismissed_at: dismissedAt }]);
+    expect(await Promise.all([countAlerts(coordinator), countAlerts(volunteer)])).toEqual([0, 0]);
+    expect(await (await getAlerts(await sessionRequest("/api/alerts", volunteer))).json()).toEqual({ items: [] });
+
+    const signup = await createSignup(volunteer, shift.id);
+    expect((await getShiftDetails(coordinator, shift.id)).shift.state).toBe("filled");
+    await cancelSignup(volunteer, signup.id);
+    expect(await sql`SELECT shift_id FROM public.alert_dismissals WHERE shift_id = ${shift.id}`).toEqual([]);
+    expect(await Promise.all([countAlerts(coordinator), countAlerts(volunteer)])).toEqual([1, 1]);
+    expect(await (await getAlerts(await sessionRequest("/api/alerts", volunteer))).json()).toEqual({ items: [
+      expect.objectContaining({ id: shift.id, state: "open" }),
+    ] });
+  });
+
+  test("aggregates the local week and eight signup buckets within each viewer's programs", async () => {
+    const reference = new Date("2033-01-02T19:45:00Z");
+    const weekStart = new Date("2033-01-02T18:30:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: reference });
+    const closed = await addEmptyShift("Dashboard Garden", weekStart);
+    const programId = closed.program_id;
+    const earlier = await addProgramShift(programId, new Date("2033-01-02T17:00:00Z"));
+    const partial = await addProgramShift(programId, new Date("2033-01-03T10:00:00Z"), 2);
+    const deleted = await addProgramShift(programId, new Date("2033-01-05T09:00:00Z"));
+    await addProgramShift(programId, new Date("2033-01-09T18:29:59Z"));
+    const next = await addProgramShift(programId, new Date("2033-01-09T18:30:00Z"));
+    const archived = await addEmptyShift("Dashboard Archive", new Date("2033-01-04T09:00:00Z"));
+    const privateShift = await addEmptyShift("Dashboard Pantry", new Date("2033-01-06T09:00:00Z"));
+    const otherVolunteer = await addVolunteer("dashboard-private-member");
+    await addProgramMembers(programId, volunteer);
+    await addProgramMembers(archived.program_id, volunteer);
+    await addProgramMembers(privateShift.program_id, otherVolunteer);
+    const sql = getDb();
+    await sql`UPDATE public.shifts SET closed_at = ${reference}, closed_by = ${coordinator.id} WHERE id = ${closed.id}`;
+    await sql`UPDATE public.shifts SET closed_at = ${weekStart}, closed_by = ${coordinator.id} WHERE id = ${earlier.id}`;
+    await sql`UPDATE public.shifts SET deleted_at = ${reference} WHERE id = ${deleted.id}`;
+    await sql`UPDATE public.programs SET archived_at = ${reference} WHERE id = ${archived.program_id}`;
+
+    await sql`
+      INSERT INTO public.signups (shift_id, volunteer_id, created_by, created_at, status) VALUES
+        (${partial.id}, ${volunteer.id}, ${coordinator.id}, ${weekStart}, 'active'),
+        (${closed.id}, ${volunteer.id}, ${coordinator.id}, '2033-01-02T18:35:00Z', 'cancelled'),
+        (${next.id}, ${volunteer.id}, ${coordinator.id}, '2033-01-02T18:36:00Z', 'active'),
+        (${earlier.id}, ${volunteer.id}, ${coordinator.id}, '2032-12-26T18:29:59Z', 'cancelled'),
+        (${earlier.id}, ${volunteer.id}, ${coordinator.id}, '2032-11-14T18:30:00Z', 'cancelled'),
+        (${earlier.id}, ${volunteer.id}, ${coordinator.id}, '2032-11-14T18:29:59Z', 'cancelled'),
+        (${archived.id}, ${volunteer.id}, ${coordinator.id}, ${weekStart}, 'cancelled'),
+        (${deleted.id}, ${volunteer.id}, ${coordinator.id}, ${weekStart}, 'cancelled'),
+        (${privateShift.id}, ${otherVolunteer.id}, ${coordinator.id}, ${weekStart}, 'active')
+    `;
+
+    const path = "/api/dashboard";
+    expect((await getDashboard(await sessionRequest(path))).status).toBe(401);
+    const coordinatorResponse = await getDashboard(await sessionRequest(path, coordinator));
+    expect(coordinatorResponse.status).toBe(200);
+    expect(coordinatorResponse.headers.get("Cache-Control")).toBe("no-store");
+    const weekStarts = ["2032-11-15", "2032-11-22", "2032-11-29", "2032-12-06", "2032-12-13", "2032-12-20", "2032-12-27", "2033-01-03"];
+    const signupSeries = (counts: number[]) => weekStarts.map((start, index) => ({ weekStart: start, signups: counts[index] }));
+    const garden = { id: programId, name: "Dashboard Garden", shifts: 3 };
+    expect(await coordinatorResponse.json()).toEqual({
+      weekStart: "2033-01-03", timeZone: "Asia/Kolkata",
+      totals: { shifts: 4, openShifts: 1, signups: 4, closedShifts: 2 },
+      byState: { open: 1, partial: 1, filled: 1, closed: 1 },
+      byProgram: [garden, { id: privateShift.program_id, name: "Dashboard Pantry", shifts: 1 }],
+      weeklySignups: signupSeries([1, 0, 0, 0, 0, 1, 0, 4]),
+    });
+    const forVolunteer = await getDashboard(await sessionRequest(path, volunteer));
+    expect(await forVolunteer.json()).toEqual({
+      weekStart: "2033-01-03", timeZone: "Asia/Kolkata",
+      totals: { shifts: 3, openShifts: 1, signups: 3, closedShifts: 2 },
+      byState: { open: 1, partial: 1, filled: 0, closed: 1 },
+      byProgram: [garden],
+      weeklySignups: signupSeries([1, 0, 0, 0, 0, 1, 0, 3]),
+    });
+    const noMember = await addVolunteer("dashboard-no-membership");
+    const empty = await getDashboard(await sessionRequest(path, noMember));
+    expect(await empty.json()).toMatchObject({
+      totals: { shifts: 0, openShifts: 0, signups: 0, closedShifts: 0 },
+      byState: { open: 0, partial: 0, filled: 0, closed: 0 },
+      byProgram: [],
+      weeklySignups: signupSeries([0, 0, 0, 0, 0, 0, 0, 0]),
     });
   });
 });

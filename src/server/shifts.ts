@@ -1,6 +1,7 @@
 import postgres from "postgres";
 import { z } from "zod";
 
+import { withinAlertWindow } from "./alert-window.ts";
 import { requireRole, type Account } from "./auth/access.ts";
 import { now, organizationTimeZone } from "./clock.ts";
 import { getDb, tx } from "./db.ts";
@@ -111,14 +112,9 @@ export async function recordShiftStateChange(
 export async function resetUnderstaffedDismissal(
   sql: postgres.TransactionSql, shift: Pick<Shift, "id" | "starts_at" | "ends_at">, changedAt: Date,
 ) {
-  const zone = organizationTimeZone();
+  const window = withinAlertWindow(sql, sql`${shift.starts_at}::timestamptz`, sql`${shift.ends_at}::timestamptz`, changedAt);
   await sql`
-    WITH today AS (
-      SELECT (${changedAt}::timestamptz AT TIME ZONE ${zone})::date AS day
-    )
-    DELETE FROM public.alert_dismissals USING today
-    WHERE shift_id = ${shift.id} AND ${shift.ends_at}::timestamptz > ${changedAt}::timestamptz
-      AND (${shift.starts_at}::timestamptz AT TIME ZONE ${zone})::date BETWEEN day AND day + 3
+    DELETE FROM public.alert_dismissals WHERE shift_id = ${shift.id} AND ${window}
   `;
 }
 
