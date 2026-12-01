@@ -67,3 +67,7 @@ I considered a boolean archive flag. I used `archived_at` so the same field reco
 I considered cancelling a volunteer’s outstanding signups as part of removal. That would make a roster change cancel commitments without a separate coordinator action. I require coordinators to cancel active signups first while their shifts are still to come or in progress. I use the shift’s end time as the boundary and preserve signup history when removing the membership.
 
 Removal locks the membership and then checks for active signups in that program. The Phase 5 signup transaction will take a key-share lock on the same row before inserting a signup. I verified with two PostgreSQL connections that removal waits for that lock and sees the newly committed signup.
+
+## Decision 11 · Use the organization’s time zone for shift entry
+
+Coordinators enter a calendar date and start time. A browser or server in another zone could interpret those inputs differently. The create service resolves them in `ORG_TIMEZONE` on PostgreSQL and adds the duration in elapsed minutes. The program page displays the schedule in the same zone. The HTTP check used a 01:15 start in Asia/Kolkata and verified that it stored as 19:45 UTC on the previous date.

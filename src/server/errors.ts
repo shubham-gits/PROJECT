@@ -14,6 +14,7 @@ const errorCatalog = {
     message: "Cancel this volunteer’s upcoming signups in the program before removing them.",
   },
   EMAIL_IN_USE: { status: 409, message: "That email address is already registered." },
+  SHIFT_ALREADY_EXISTS: { status: 409, message: "This program already has a shift at that start time." },
   SHIFT_FULL: { status: 409, message: "This shift is full." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
   OVERLAP: { status: 409, message: "This shift overlaps another signup for the same volunteer." },

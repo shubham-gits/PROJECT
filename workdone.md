@@ -176,6 +176,12 @@ I linked both program lists to the program detail page. Volunteers can read the 
 
 I verified both roles in the browser on disposable PostgreSQL. I added and removed a volunteer, checked that focus returned to the email field after removal, and verified that an upcoming active signup blocked removal and displayed the reason. Lint, type checking, all 18 tests, and the production build passed.
 
+## 37. Create shifts and record their first timeline event
+
+The coordinator can enter a date, start time, duration, location, and headcount on the program page. The shift list shows the schedule and derived fill state to coordinators and program members.
+
+The service reads the start time in the organization’s time zone and computes the end from the duration. It writes the shift and its `created` event together. Production HTTP checks on disposable PostgreSQL verified coordinator-only creation, validation, scoped reads, and a single successful creation when duplicate requests raced. A forced event insert failure rolled back the shift. Lint, type checking, all 18 tests, and the production build passed.
+
 ## Next checkpoint
 
-Start Phase 4 with coordinator shift creation and the created timeline event.
+Add coordinator shift editing with the headcount, closure, and overlap rules.

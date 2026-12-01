@@ -4,13 +4,18 @@ import { notFound, redirect } from "next/navigation";
 
 import { accountDestination } from "@/lib/account-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { organizationTimeZone } from "@/server/clock";
 import { DomainError } from "@/server/errors";
 import { listMembers } from "@/server/memberships";
 import { getProgram } from "@/server/programs";
+import { listProgramShifts } from "@/server/shifts";
 
 import { MemberManager } from "./member-manager";
+import { NewShiftForm } from "./new-shift-form";
 
 export const metadata: Metadata = { title: "Program details | Volunteer Scheduling" };
+
+const shiftStates = { open: "Open", partial: "Partially Filled", filled: "Filled", closed: "Closed" };
 
 export default async function ProgramDetailsPage({
   params,
@@ -27,7 +32,12 @@ export default async function ProgramDetailsPage({
   });
 
   const coordinator = user.role === "coordinator";
-  const members = coordinator ? await listMembers(user, program.id) : [];
+  const [shifts, members] = await Promise.all([
+    listProgramShifts(user, program.id),
+    coordinator ? listMembers(user, program.id) : [],
+  ]);
+  const timeZone = organizationTimeZone();
+  const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone });
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
@@ -46,6 +56,31 @@ export default async function ProgramDetailsPage({
       <p className="mt-3 max-w-3xl text-base leading-relaxed wrap-break-word whitespace-pre-wrap text-slate-700">
         {program.description}
       </p>
+
+      <section aria-labelledby="shifts-title" className="mt-10">
+        <h2 id="shifts-title" className="text-2xl font-semibold tracking-tight">Shifts</h2>
+        <div className={`mt-4 grid items-start gap-5 ${coordinator ? "lg:grid-cols-2" : "max-w-3xl"}`}>
+          {shifts.length === 0 ? (
+            <p className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-slate-600">No shifts scheduled yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+              {shifts.map((shift) => (
+                <li key={shift.id} className="p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <h3 className="min-w-0 font-semibold wrap-break-word">{shift.location}</h3>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      {shiftStates[shift.state]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-slate-700">{dateTime.formatRange(shift.starts_at, shift.ends_at)} ({timeZone})</p>
+                  <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          {coordinator && <NewShiftForm programId={program.id} timeZone={timeZone} />}
+        </div>
+      </section>
 
       {coordinator && (
         <MemberManager

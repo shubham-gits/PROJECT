@@ -25,6 +25,8 @@
 
 13. Finished Phase 3 with program details and coordinator member management. I verified volunteer access to their own programs, coordinator roster changes, and the removal safeguard. Shift creation and its first timeline event come next.
 
+14. Started Phase 4 with coordinator shift creation and a shift list on the program page. PostgreSQL checks covered duplicate requests, time conversion, and rollback when the creation event fails. Shift editing comes next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.
