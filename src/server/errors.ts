@@ -7,6 +7,7 @@ const errorCatalog = {
     message: "The volunteer must belong to this program before signing up.",
   },
   NOT_FOUND: { status: 404, message: "The requested item could not be found." },
+  EMAIL_IN_USE: { status: 409, message: "That email address is already registered." },
   SHIFT_FULL: { status: 409, message: "This shift is full." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
   OVERLAP: { status: 409, message: "This shift overlaps another signup for the same volunteer." },
