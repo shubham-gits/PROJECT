@@ -143,3 +143,9 @@ The default scope uses active programs and shifts without a deletion record. Coo
 Both roles go to the Dashboard after sign-in so the weekly figures are the first view they see. The navigation links to Programs for coordinators and My Programs for volunteers. The dashboard charts use CSS bars alongside visible counts and date labels.
 
 The navigation renders the alert count on the server. Dismissal uses the same refresh as the shift signup controls, so the current page and its header update together after the mutation.
+
+## Decision 24 · Add fresh demo slots while preserving prior runs
+
+Demo programs have stable IDs. Each shift ID includes its program, local date, and start time. A same-day rerun keeps the existing slots, including edited or deleted shifts. Running the seed on a later local date adds fresh slots and preserves the earlier timeline. Setup adds memberships when a demo program is created, and new sample signups use the current membership and overlap constraints.
+
+A password supplied through `SEED_VOLUNTEER_PASSWORD` enables the full demo dataset. The seed creates missing accounts and preserves existing password hashes. The rest of the data is written in the same transaction, so a failure rolls back the batch.
