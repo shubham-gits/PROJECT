@@ -7,6 +7,10 @@
 3. Added Tailwind and shadcn/ui, then Vitest, Zod and Postgres.js. I verified the UI tooling and test runner, checked strict input validation, and initialized the database client with a placeholder URL.
 4. Added the password-hashing and session-signing dependencies and the environment template. I verified both Supabase poolers over TLS and implemented the shared database client, clock and error response helper. The scheduling integration tests are still planned.
 
+5. Built and verified the database foundation. I applied all five migrations to Supabase, checked the hosted app and API roles, and ran the five-way capacity check through the transaction pooler. The duplicate pre-check and end-to-end capacity test will follow the signup service in Phase 5.
+
+6. Started Phase 2 with the volunteer registration service. I verified the password hash, the fixed role, and duplicate email handling. Sign-in and its database-backed rate limit are next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.
@@ -14,7 +18,7 @@ The assignment suggests about 12 hours in total. I did not track time during the
 | Work | Budget allocation | Actual time |
 | --- | ---: | --- |
 | Blueprint review, scaffold and initial tooling | 2 h | Untracked |
-| Finish Phase 0, verify connectivity and build the first database migrations | 2 h | Pending |
+| Finish Phase 0, verify connectivity and build the database foundation | 2 h | Untracked |
 | Authentication, roles, programs, memberships and shift management | 2 h | Pending |
 | Signup, cancellation, closure, timeline and real PostgreSQL rule tests | 2 h | Pending |
 | Shift discovery, recurring schedules, CSV export, alerts and dashboard | 2.5 h | Pending |

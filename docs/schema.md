@@ -1,9 +1,36 @@
 # Schema
 
-Answer each of these, in your own words.
+I built the database in five numbered migrations. The migration runner applies them in order and records each filename and application time in `schema_migrations`.
 
-- Table by table: what columns and types does each one have?
-- Which relationships are one-to-many, and which are many-to-many?
-- Which constraints are enforced by the database, and which by application code — and why did you draw the line there?
-- What did you deliberately denormalise?
-- What would break first if this had 100x the data?
+## Tables
+
+| Table | Columns and types |
+| --- | --- |
+| `users` | `id` UUID, `email` `citext`, `password_hash`, `name`, and `role` text, `created_at` `timestamptz`. |
+| `programs` | `id` and `created_by` UUID, `name` and `description` text, `archived_at`, `created_at`, and `updated_at` `timestamptz`. |
+| `program_members` | `program_id`, `user_id`, and `added_by` UUID, `created_at` `timestamptz`. The primary key is `(program_id, user_id)`. |
+| `shifts` | `id`, `program_id`, `created_by`, and `closed_by` UUID, `location` text, `duration_minutes` and `required_headcount` integer, `starts_at`, `ends_at`, `closed_at`, `deleted_at`, `created_at`, and `updated_at` `timestamptz`. |
+| `signups` | `id`, `shift_id`, `volunteer_id`, `created_by`, and `cancelled_by` UUID, `status` text, `during` `tstzrange`, `cancelled_at` and `created_at` `timestamptz`. |
+| `shift_events` | `id`, `shift_id`, `actor_id`, `volunteer_id`, and `signup_id` UUID, `type`, `from_state`, `to_state`, and `note` text, `created_at` `timestamptz`. |
+| `alert_dismissals` | `shift_id` UUID primary key, `dismissed_by` UUID, `dismissed_at` `timestamptz`. |
+| `schema_migrations` | `filename` text primary key and `applied_at` `timestamptz`. |
+
+A program has many shifts. A shift has many signups and timeline events, and at most one alert dismissal. `program_members` joins users and programs many to many. Signups preserve which volunteer joined and who acted. Timeline events always have an actor and can reference a volunteer or signup. Foreign keys restrict parent deletion to preserve history.
+
+## Where rules are enforced
+
+- I used database constraints for unique case-insensitive emails, valid roles and signup statuses, positive shift durations and headcounts, and matching shift end times.
+- A partial unique index protects active shift slots. A separate partial unique index allows one active signup per volunteer and shift. A GiST exclusion constraint prevents that volunteer's active signups from overlapping across programs.
+- Triggers protect the timeline from edits, deletions, and truncation. `state_changed` events carry both states. The other event types leave the state fields empty.
+- Row-level security is enabled on every project table. The `shift_status` view applies the caller's permissions. I verified that Supabase's API roles could neither read project rows nor insert data while the app connection could read and write.
+- The application handles identity, role and membership checks, signup capacity, and lifecycle rules. Signup will lock the shift and re-read the active count inside the transaction. Lifecycle writes will record timeline events in the same transaction as the change.
+
+## Copied and derived values
+
+`signups.during` copies the shift window as `[start, end)` so PostgreSQL can compare ranges in the exclusion constraint. The half-open window allows back-to-back shifts. Triggers recalculate active signup windows when a shift moves and keep cancelled windows for history.
+
+`shift_status` derives Open, Partially Filled, and Filled from each shift's active signup count. The view reports Closed from `closed_at` and hides soft-deleted shifts. Its indexed `LATERAL` count kept the program-filtered benchmark to 100 signup rows for 100 matching shifts.
+
+## At 100× the data
+
+I would measure unfiltered list queries, deep offset pages, dashboard aggregates, and timeline growth first. Those paths read or retain more rows as the dataset grows. I would revisit keyset pagination or maintained counts once query plans show where the cost is.

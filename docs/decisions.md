@@ -19,20 +19,33 @@ I first tried Node’s default certificate store. It could not verify the certif
 
 I bundled the public CA with the shared database client so the app can verify Supabase’s certificates consistently across environments. I’ll need to refresh the bundled certificate when Supabase rotates its root CA.
 
-## Decision 3
+## Decision 3 · Enforce signup overlap in PostgreSQL
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+I considered checking overlaps in the signup service. Two concurrent requests could both pass that check before either writes. I used a PostgreSQL exclusion constraint to enforce the rule across programs. This requires storing a copy of the shift window on each signup and keeping active windows in sync with database triggers. I verified on PostgreSQL 16 that two concurrent overlapping signup attempts produced one active signup and one `23P01` error.
 
-## Decision 4
+## Decision 4 · Enforce the append-only timeline in PostgreSQL
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+I considered enforcing timeline immutability in the API. Direct SQL writes from maintenance scripts could bypass that protection. I added PostgreSQL triggers that reject `UPDATE`, `DELETE`, and `TRUNCATE` on `shift_events` while allowing new events to be inserted. I verified all four operations on PostgreSQL 16. This also means the integration tests will recreate the schema when they need to clear timeline data.
 
-## Decision 5
+## Decision 5 · Derive shift fill state from active signups
 
-- **Chose:**
-- **Rejected:**
-- **Why:**
+I considered storing the fill state on each shift. That would make reads cheaper, but each signup, cancellation, and headcount change would also have to keep the stored state in sync. I used the `shift_status` view so the state always follows the current active signup count, required headcount, and closure status. The tradeoff is a count at query time. I verified all four states on PostgreSQL 16.
+
+**Later reversed.** I first grouped all active signups for the `shift_status` view. On a fixture with 5,000 shifts, the program-filtered query scanned all 5,002 active signup rows. I switched to a `LATERAL` count keyed by shift. It read 100 signup rows through `signups_active_shift_idx` and returned the same 100 shifts. Fill state is still derived.
+
+## Phase 1 database checks
+
+| Blueprint §16 check | What I verified |
+| --- | --- |
+| 1. Extensions and overlap constraint | I applied all five migrations on Supabase PostgreSQL 17.12 and verified `btree_gist`, `citext`, and `no_overlap` in the catalog. |
+| 2. Concurrent overlapping signup | Two local PostgreSQL 16.16 sessions raced across programs. One succeeded and one got `23P01`. |
+| 3. Duplicate active signup | The duplicate returned `23P01` in the local check. I will verify the app's `ALREADY_SIGNED_UP` pre-check when the signup service is implemented in Phase 5. |
+| 4. Five-way signup capacity | The SQL transaction pattern yielded one signup and four full results on five hosted transaction-pooler connections. The final active count was one. I will repeat this through the signup service in Phase 5. |
+| 5. Append-only timeline | Local PostgreSQL rejected `UPDATE`, `DELETE`, and `TRUNCATE` and accepted new events. |
+| 6. Filtered list plan | `EXPLAIN ANALYZE` showed an index-only scan of 100 signup rows after the `LATERAL` rewrite. I reapplied the migrations to a fresh local database and verified the four shift states, active-only counting, and soft deletion. |
+| 7. Shift end time | PostgreSQL accepted `shifts_end_matches_duration` and rejected a mismatched end time with `23514`. |
+| 8. Row-level security | I verified RLS on all eight hosted project tables. The pooled app role could read and write. Supabase's `anon` and `authenticated` roles could neither read project rows through the tables or view nor insert data. I removed the synthetic rows and checked that they were gone. |
+
+## Decision 6 · Assign the volunteer role in registration
+
+I gave self-registration one account type, volunteer. A role field would require a separate approval flow for coordinator access. The service validates the request and sets the role in the database insert. I will create coordinator accounts through the seed script.

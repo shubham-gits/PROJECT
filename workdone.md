@@ -90,6 +90,44 @@ I added `GET /api/health` and verified that it queries Supabase and returns the 
 
 I configured GitHub Actions to provision PostgreSQL 16 and run lint, type checking, and tests. All local checks passed.
 
+## 19. Verify the first hosted CI run
+
+I verified the first hosted CI run on `main`. PostgreSQL 16 started successfully, and lint, type checking, and tests passed.
+
+## 20. Add migration 0001 for accounts and memberships
+
+I added migration `0001` and verified the account and membership constraints on PostgreSQL 16.
+
+## 21. Add migration 0002 for shifts
+
+I added migration `0002` and verified the shift constraints and slot reuse on PostgreSQL 16.
+
+## 22. Add migration 0003 for signups and overlap prevention
+
+I added migration `0003` and verified overlap prevention, cancellation and re-signup, and shift time updates on PostgreSQL 16.
+
+## 23. Add migration 0004 for the shift timeline and alert dismissals
+
+I added migration `0004` and verified the append-only timeline and alert dismissal rules on PostgreSQL 16.
+
+## 24. Add migration 0005 for shift status, indexes, and row-level security
+
+I added migration `0005` and verified the shift status view, indexes, and row-level security on local PostgreSQL 16.
+
+## 25. Add the migration runner
+
+I added `npm run migrate` and verified ordered application, safe reruns, concurrent execution, and rollback on local PostgreSQL 16.
+
+## 26. Verify the database foundation
+
+I ran the Phase 1 database checks on local PostgreSQL 16.16 and applied all five migrations to Supabase PostgreSQL 17.12. I verified hosted row-level security and the five-connection capacity check, then removed the synthetic hosted rows.
+
+I switched the shift status view to an indexed per-shift count after measuring the grouped query. I recorded the benchmark and the checks that still need the signup service in the decision log.
+
+## 27. Start Phase 2 with volunteer registration
+
+I added the volunteer registration service and the `EMAIL_IN_USE` response. I verified cost-12 bcrypt hashes, case-insensitive duplicate handling, and the fixed volunteer role on local PostgreSQL 16. The new tests reject attempts to supply a role or a password that bcrypt would truncate. Lint, type checking, and all seven tests passed.
+
 ## Next checkpoint
 
-Verify the first hosted CI run.
+Build sign-in with a uniform credential error and database-backed rate limiting.
