@@ -24,9 +24,11 @@ export async function apiResponse(request: Request, handler: () => Response | Pr
   return response;
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, { allowEmpty = false } = {}): Promise<unknown> {
   try {
-    return await request.json();
+    if (!allowEmpty) return await request.json();
+    const body = await request.text();
+    return body === "" ? undefined : JSON.parse(body);
   } catch {
     throw new DomainError("VALIDATION", "Enter a valid JSON request body.");
   }

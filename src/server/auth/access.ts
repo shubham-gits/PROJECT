@@ -16,13 +16,18 @@ export type Account = {
 
 const programIdInput = z.uuid();
 
-export async function requireUser(request: NextRequest): Promise<Account> {
-  const userId = await readSessionUserId(request.cookies.get(sessionCookie)?.value);
-  if (!userId) throw new DomainError("UNAUTHENTICATED");
+export async function getSessionUser(token?: string): Promise<Account | undefined> {
+  const userId = await readSessionUserId(token);
+  if (!userId) return;
   const sql = getDb();
   const [account] = await sql<Account[]>`
     SELECT id, email, name, role FROM public.users WHERE id = ${userId}
   `;
+  return account;
+}
+
+export async function requireUser(request: NextRequest): Promise<Account> {
+  const account = await getSessionUser(request.cookies.get(sessionCookie)?.value);
   if (!account) throw new DomainError("UNAUTHENTICATED");
   return account;
 }

@@ -17,6 +17,14 @@
 
 9. Added coordinator-only membership management and verified the removal rule on PostgreSQL, including the shift-end boundary and a concurrent signup transaction fixture. The volunteer programs view comes next.
 
+10. Added the volunteer My Programs view using the existing session and membership checks. I verified the signed-out, populated, archived, and empty states. The remaining Phase 3 screens cover navigation, accounts, and coordinator program management.
+
+11. Added shared navigation and standalone account pages. I verified volunteer registration, error feedback, role-aware sign-in, and sign-out. The coordinator program and member screens remain in Phase 3.
+
+12. Added the coordinator Programs screen for creation, editing, archive, and restore. I verified the role guard, the workflows in the browser, and keyboard focus after archive and restore. Program detail and member management are next.
+
+13. Finished Phase 3 with program details and coordinator member management. I verified volunteer access to their own programs, coordinator roster changes, and the removal safeguard. Shift creation and its first timeline event come next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

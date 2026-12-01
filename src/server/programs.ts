@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { requireRole, visibleProgramIds, type Account } from "./auth/access.ts";
+import { requireRole, requireVisibleProgram, visibleProgramIds, type Account } from "./auth/access.ts";
 import { now } from "./clock.ts";
 import { getDb } from "./db.ts";
 import { DomainError } from "./errors.ts";
@@ -48,6 +48,18 @@ export async function listPrograms(user: Account, input: unknown = {}): Promise<
     ${scope}
     ORDER BY name, id
   `;
+}
+
+export async function getProgram(user: Account, id: string): Promise<Program> {
+  const target = requireProgramId(id);
+  if (user.role === "volunteer") await requireVisibleProgram(user, target);
+
+  const sql = getDb();
+  const [program] = await sql<Program[]>`
+    SELECT ${sql(programColumns)} FROM public.programs WHERE id = ${target}
+  `;
+  if (!program) throw new DomainError("NOT_FOUND");
+  return program;
 }
 
 export async function createProgram(user: Account, input: unknown): Promise<Program> {

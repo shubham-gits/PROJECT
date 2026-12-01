@@ -8,7 +8,9 @@ import { POST as archive } from "@/app/api/programs/[programId]/archive/route";
 import { POST as restore } from "@/app/api/programs/[programId]/restore/route";
 import { PATCH as patch } from "@/app/api/programs/[programId]/route";
 import { GET as list, POST as create } from "@/app/api/programs/route";
+import { requireUser } from "@/server/auth/access";
 import { setSession } from "@/server/auth/session";
+import { getProgram } from "@/server/programs";
 import { connectDatabase, getDb, tx } from "@/server/db";
 import {
   DELETE as removeMember, GET as listMembers, POST as addMember,
@@ -136,7 +138,12 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
 
     const archiveTime = new Date(started.getTime() + 120_000);
     vi.setSystemTime(archiveTime);
-    const archived = await archive(request(path + "/archive", coordinator, "POST"), context(program.id));
+    const archiveRequest = new NextRequest(origin + path + "/archive", {
+      method: "POST",
+      headers: { Origin: origin, Cookie: coordinator },
+      body: "",
+    });
+    const archived = await archive(archiveRequest, context(program.id));
     expect(archived.status).toBe(200);
     const snapshot = (await archived.json()).program;
     expect(snapshot.archived_at).toBe(archiveTime.toISOString());
@@ -179,6 +186,9 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
     `;
     const initial = await list(request("/api/programs", volunteer));
     expect((await initial.json()).items).toContainEqual(memberProgram);
+    const account = await requireUser(request("/api/programs", volunteer));
+    expect(await getProgram(account, memberProgram.id)).toMatchObject({ id: memberProgram.id });
+    await expect(getProgram(account, other.id)).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
     const path = "/api/programs/" + memberProgram.id + "/archive";
     const archived = await archive(request(path, coordinator, "POST"), context(memberProgram.id));
     expect(archived.status).toBe(200);

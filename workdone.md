@@ -152,6 +152,30 @@ I added coordinator-only routes to list, add, and remove members. Coordinators a
 
 I used two PostgreSQL connections to verify that removal waits on the membership row and checks signups again after the other transaction commits. Lint, type checking, all 18 tests, and the production build passed. I exercised the member endpoints over HTTP, including removal after a cancellation.
 
+## 33. Add the volunteer My Programs view
+
+I added My Programs and connected it to the existing login and logout endpoints. The server reads the current volunteer session and reuses the membership-scoped program list. Active programs appear by default, and volunteers can include their own archived programs.
+
+I verified the sign-in, archive filter, empty list, and sign-out in the browser using disposable fixture accounts. I also checked that signed-out visitors and coordinators receive no program data from the page. Lint, type checking, all 18 tests, and the production build passed.
+
+## 34. Add shared navigation and account pages
+
+I added standalone sign-in and volunteer registration pages with shared navigation. Successful registration leads to sign-in. Volunteers land in My Programs, and coordinators land on the home page. Signed-out visitors opening My Programs are sent to sign-in.
+
+I verified registration, incorrect-password feedback, both role destinations, and sign-out in the browser on disposable PostgreSQL. Lint, type checking, all 18 tests, and the production build passed.
+
+## 35. Add the coordinator Programs screen
+
+I added the coordinator’s Programs screen and made it their sign-in destination. Coordinators can create and edit programs, archive them, and restore them from the Archived list. I verified the coordinator guard and both redirect paths.
+
+Production verification exposed a 400 on an empty archive request. I fixed empty-body handling for archive and restore and added coverage to the program tests. I verified all four actions in the browser and checked that keyboard focus returns to the selected filter after a program moves between lists. Lint, type checking, all 18 tests, and the production build passed.
+
+## 36. Add program detail and member management
+
+I linked both program lists to the program detail page. Volunteers can read the details of their own programs, and requests outside their memberships return 404. Coordinators can view the roster, add volunteers by registered email, and remove members after confirming.
+
+I verified both roles in the browser on disposable PostgreSQL. I added and removed a volunteer, checked that focus returned to the email field after removal, and verified that an upcoming active signup blocked removal and displayed the reason. Lint, type checking, all 18 tests, and the production build passed.
+
 ## Next checkpoint
 
-Build the volunteer’s own programs view using the membership-scoped program list.
+Start Phase 4 with coordinator shift creation and the created timeline event.

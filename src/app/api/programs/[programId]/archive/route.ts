@@ -13,7 +13,7 @@ export function POST(
   return apiResponse(request, async () => {
     const user = await requireCoordinator(request);
     const { programId } = await params;
-    const body = request.body ? await readJson(request) : undefined;
+    const body = await readJson(request, { allowEmpty: true });
     const program = await setProgramArchived(user, programId, true, body);
     return NextResponse.json({ program });
   });
