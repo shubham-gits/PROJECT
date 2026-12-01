@@ -8,6 +8,11 @@ const errorCatalog = {
     message: "The volunteer must belong to this program before signing up.",
   },
   NOT_FOUND: { status: 404, message: "The requested item could not be found." },
+  ALREADY_A_MEMBER: { status: 409, message: "This volunteer already belongs to the program." },
+  MEMBER_HAS_UPCOMING_SIGNUPS: {
+    status: 409,
+    message: "Cancel this volunteer’s upcoming signups in the program before removing them.",
+  },
   EMAIL_IN_USE: { status: 409, message: "That email address is already registered." },
   SHIFT_FULL: { status: 409, message: "This shift is full." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },

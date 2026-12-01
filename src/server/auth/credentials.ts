@@ -2,7 +2,7 @@ import { truncates } from "bcryptjs";
 import { z } from "zod";
 
 export const passwordCost = 12;
-const emailInput = z.string().trim().max(254).pipe(z.email("Enter a valid email address."));
+export const emailInput = z.string().trim().max(254).pipe(z.email("Enter a valid email address."));
 const passwordInput = z.string().refine(
   (password) => !truncates(password),
   "Use a password that fits within 72 bytes.",
