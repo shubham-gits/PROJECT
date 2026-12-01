@@ -55,6 +55,44 @@
 
 28. Completed Phase 8 with the signed-in Dashboard and Alerts page. I verified both roles in Chrome, including the badge changing after dismissal and cancellation. Phase 9 starts with the demo seed data.
 
+29. Started Phase 9 with a date-relative demo seed. I verified that a fresh database supports both demo roles and that reseeding preserves existing account details, edits, and timeline history. The blueprint safeguard review comes next.
+
+30. Reviewed the blueprint’s recorded failure cases and safeguards against PostgreSQL and the production build. I added a regression for table and view access. The larger query benchmark comes next.
+
+## Phase 9 safeguard review
+
+The integration suite ran against disposable PostgreSQL 16.16. The earlier Supabase checks are recorded in the [database decisions](decisions.md#phase-1-database-checks).
+
+### Blueprint section 16
+
+| Recorded issue | Evidence |
+| --- | --- |
+| 1. Deleted shifts retained active signups | The deletion test verified cancellation, preservation of history, and a new signup in the freed time window. |
+| 2. Headcount changes skipped history and alert reset | Editing a Filled shift recorded the transition to Partially Filled and cleared the dismissal through local day three. |
+| 3. Two paths maintained the signup window | The migration owns the window update. The shift edit tests verified shared boundaries and rollback on a conflict. |
+| 4. Ambiguous duplicate signup errors | The service returned `ALREADY_SIGNED_UP` even after the shift filled. The database still enforced overlap and capacity tests exercised five separate connections. |
+| 5. Ambiguous three-day window | Alerts tests covered local day three, the start of day four, the exact end time, and reappearance after cancellation. |
+| 6. UTC week boundaries | The dashboard test checked Monday and Sunday in `ORG_TIMEZONE`, including a local Monday that fell on Sunday in UTC. |
+| 7. Recurring starts across daylight saving | The generator test kept the local clock time across the New York offset change and rejected a nonexistent start. |
+| 8. Account provisioning | Registration creates volunteers. The disposable seed provided both demo roles, and a volunteer without memberships received empty results. |
+| 9. Total lost on an empty result page | The shift discovery test kept the full filtered count even when the requested page was beyond the last page. |
+| 10. Search wildcard characters | The integration test verified that `%` and `_` in search text match literally. |
+| 11. Database connection limits | The app uses `max: 1` with prepared statements disabled. The hosted concurrency check for the application service belongs to deployment verification. |
+| 12. Apostrophe in CSV names | The export test verified the formula guard and valid CSV quoting. Decision 19 records how the prefix affects names. |
+
+### Blueprint section 7
+
+| Safeguard | Evidence |
+| --- | --- |
+| Passwords and sign-in limits | Cost-12 bcrypt, the same error for incorrect credentials, and the case-insensitive five-failure limit passed on PostgreSQL. |
+| Session and role checks | Tests verified the signed cookie attributes, expiration, and role changes with the same cookie. |
+| Request origin | All mutation routes use the shared response helper. Existing tests verified rejection of missing or mismatched origins. |
+| Program scope | The program helper and query-level membership checks scope volunteer data. Integrations cover direct-ID reads, search, shift history, alerts, the dashboard, and roster export. |
+| SQL inputs | Bound values and predefined sort fragments handle user inputs. The raw migration runner executes numbered SQL files from the repository. |
+| Database access | The new regression checks RLS on all nine project tables, the absence of public-schema policies, and caller permissions on `shift_status`. A disposable non-owner reader with explicit read grants saw zero rows. Both app roles could still read scoped data through the production build. |
+| Text and CSV output | Shift notes use React text rendering. The roster regression covers commas, quotes, line breaks, and leading formula characters. |
+| Environment values | Git ignores private environment files. The production client JavaScript contained neither the synthetic session secret nor the disposable database connection string. |
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

@@ -268,6 +268,18 @@ Both roles land on the Dashboard after sign-in. The page shows the weekly totals
 
 I verified both sign-in flows, role scope, dismissal and retry, badge updates, alert reappearance after cancellation, and zero values for an account with no programs. Chrome checks covered desktop and mobile layouts. Lint, type checking, all 42 tests, and the production build passed.
 
+## 52. Start Phase 9 with date-relative demo data
+
+With `SEED_VOLUNTEER_PASSWORD` set alongside the two coordinator passwords, `npm run seed` creates two coordinators, twelve volunteers, three active programs, one archived program, and fourteen shifts. The shifts cover all four fill states, with two dismissed alerts, a note, a cancellation, and signup activity across several weeks. PostgreSQL places each shift at its intended local time in `ORG_TIMEZONE`.
+
+A disposable PostgreSQL run verified both seed modes, both demo logins, role scope, timeline entries, the roster CSV, and dashboard data. Same-day reseeding preserved the entire snapshot and existing edits. A simulated next-day run added fresh slots and skipped a conflicting signup. Lint, type checking, all 42 tests, and the production build passed.
+
+## 53. Review the blueprint failure cases and safeguards
+
+The plan now maps all twelve recorded failure cases and the application safeguards to code and test evidence. A PostgreSQL regression verifies row-level security on all nine project tables and caller permissions on the `shift_status` view.
+
+A disposable database reader with explicit read grants saw zero project rows. The production build still served scoped alerts and dashboards for the seeded accounts. The client asset check used synthetic server credentials. Lint, type checking, all 43 tests, and the production build passed.
+
 ## Next checkpoint
 
-Start Phase 9 with demo seed data relative to the current date.
+Run `EXPLAIN ANALYZE` for shift discovery and dashboard queries against a larger disposable PostgreSQL fixture.

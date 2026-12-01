@@ -866,4 +866,29 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       weeklySignups: signupSeries([0, 0, 0, 0, 0, 0, 0, 0]),
     });
   });
+
+  test("keeps row-level security enabled on project tables and applies it through the shift view", async () => {
+    const sql = getDb();
+    const tables = await sql<{ name: string; rls: boolean }[]>`
+      SELECT tables.relname AS name, tables.relrowsecurity AS rls
+      FROM pg_catalog.pg_class AS tables
+      JOIN pg_catalog.pg_namespace AS schemas ON schemas.oid = tables.relnamespace
+      WHERE schemas.nspname = 'public' AND tables.relkind IN ('r', 'p')
+      ORDER BY tables.relname
+    `;
+    const projectTables = [
+      "alert_dismissals", "login_attempts", "program_members", "programs", "schema_migrations",
+      "shift_events", "shifts", "signups", "users",
+    ];
+    expect(tables.map(({ name }) => name)).toEqual(expect.arrayContaining(projectTables));
+    expect(tables.filter(({ rls }) => !rls)).toEqual([]);
+    expect(await sql`SELECT tablename, policyname FROM pg_catalog.pg_policies WHERE schemaname = 'public'`).toEqual([]);
+
+    const [view] = await sql<{ security_invoker: boolean }[]>`
+      SELECT coalesce('security_invoker=true' = ANY(reloptions), false) AS security_invoker
+      FROM pg_catalog.pg_class
+      WHERE oid = 'public.shift_status'::regclass
+    `;
+    expect(view.security_invoker).toBe(true);
+  });
 });
