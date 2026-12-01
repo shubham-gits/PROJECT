@@ -13,6 +13,10 @@
 
 7. Completed Phase 2 with registration, sign-in, signed sessions, current-role checks, and origin validation. I verified the coordinator seed locally, applied the rate-limit migration to Supabase, and tested the production auth endpoints. Program services and membership workflows come next.
 
+8. Started Phase 3 with program creation, editing, archive, restore, and membership-scoped lists. I verified the endpoints and checked that archiving preserves shifts and membership rows. Membership management comes next.
+
+9. Added coordinator-only membership management and verified the removal rule on PostgreSQL, including the shift-end boundary and a concurrent signup transaction fixture. The volunteer programs view comes next.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

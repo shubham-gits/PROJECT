@@ -140,6 +140,18 @@ I added the registration, login, logout, and profile routes. The signed session 
 
 I added the seed script and verified that two coordinator accounts are created on local PostgreSQL. Rerunning the script preserves their existing hashes. Lint, type checking, all 12 tests, and the production build passed. I also verified the auth routes over HTTP in the production build using `localhost` and `127.0.0.1`.
 
+## 31. Start Phase 3 with program management
+
+I added the program list and coordinator routes for creating, editing, archiving, and restoring programs. Default lists hide archived programs, and volunteer lists stay within the user's memberships. I verified that archive and restore preserve shifts and membership records and that repeating either action preserves the recorded timestamps.
+
+Lint, type checking, all 15 tests, and the production build passed. I exercised the program endpoints over HTTP with a disposable PostgreSQL 16 database.
+
+## 32. Add program membership management
+
+I added coordinator-only routes to list, add, and remove members. Coordinators add volunteers by case-insensitive email. I verified that an active signup in the same program blocks removal until its shift ends and that removal preserves existing signup records.
+
+I used two PostgreSQL connections to verify that removal waits on the membership row and checks signups again after the other transaction commits. Lint, type checking, all 18 tests, and the production build passed. I exercised the member endpoints over HTTP, including removal after a cancellation.
+
 ## Next checkpoint
 
-Start Phase 3 with program creation, editing, archive and restore.
+Build the volunteer’s own programs view using the membership-scoped program list.

@@ -57,3 +57,13 @@ I considered storing the role in the session cookie to save a lookup. With that 
 ## Decision 8 · Store sign-in limits in PostgreSQL
 
 A process-local counter would give each serverless instance its own limit. I store failed attempts by case-insensitive email in PostgreSQL and hold the counter row locked during verification. Five failures in 15 minutes trigger a 429 on the next attempt. A successful login clears the counter. I verified the limit across email case variants and at the window boundary.
+
+## Decision 9 · Keep the archive status on the program
+
+I considered a boolean archive flag. I used `archived_at` so the same field records the current status and when the program was archived. The default list hides archived programs. An explicit filter includes them within the caller's existing access. Restoring clears the timestamp on the same program row, so its shifts and memberships stay attached. I verified that repeating archive or restore preserves the existing timestamps.
+
+## Decision 10 · Resolve active commitments before removing a member
+
+I considered cancelling a volunteer’s outstanding signups as part of removal. That would make a roster change cancel commitments without a separate coordinator action. I require coordinators to cancel active signups first while their shifts are still to come or in progress. I use the shift’s end time as the boundary and preserve signup history when removing the membership.
+
+Removal locks the membership and then checks for active signups in that program. The Phase 5 signup transaction will take a key-share lock on the same row before inserting a signup. I verified with two PostgreSQL connections that removal waits for that lock and sees the newly committed signup.
