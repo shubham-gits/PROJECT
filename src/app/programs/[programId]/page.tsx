@@ -10,8 +10,9 @@ import { listMembers } from "@/server/memberships";
 import { getProgram } from "@/server/programs";
 import { listProgramShifts } from "@/server/shifts";
 
+import { DeleteShiftButton } from "./delete-shift-button";
 import { MemberManager } from "./member-manager";
-import { NewShiftForm } from "./new-shift-form";
+import { ShiftForm } from "./shift-form";
 
 export const metadata: Metadata = { title: "Program details | Volunteer Scheduling" };
 
@@ -58,27 +59,47 @@ export default async function ProgramDetailsPage({
       </p>
 
       <section aria-labelledby="shifts-title" className="mt-10">
-        <h2 id="shifts-title" className="text-2xl font-semibold tracking-tight">Shifts</h2>
+        <h2 id="shifts-title" tabIndex={-1} className="text-2xl font-semibold tracking-tight">Shifts</h2>
         <div className={`mt-4 grid items-start gap-5 ${coordinator ? "lg:grid-cols-2" : "max-w-3xl"}`}>
           {shifts.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-slate-600">No shifts scheduled yet.</p>
           ) : (
             <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
-              {shifts.map((shift) => (
-                <li key={shift.id} className="p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className="min-w-0 font-semibold wrap-break-word">{shift.location}</h3>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      {shiftStates[shift.state]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm text-slate-700">{dateTime.formatRange(shift.starts_at, shift.ends_at)} ({timeZone})</p>
-                  <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
-                </li>
-              ))}
+              {shifts.map((shift) => {
+                const schedule = `${dateTime.formatRange(shift.starts_at, shift.ends_at)} (${timeZone})`;
+                const editable = shift.state !== "closed";
+                const deletable = editable || shift.signup_count === "0";
+                return (
+                  <li key={shift.id} className="p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="min-w-0 font-semibold wrap-break-word">{shift.location}</h3>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        {shiftStates[shift.state]}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-slate-700">{schedule}</p>
+                    <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
+                    {coordinator && deletable && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {editable && (
+                          <ShiftForm timeZone={timeZone} shift={{
+                            id: shift.id,
+                            date: shift.start_date,
+                            startTime: shift.start_time,
+                            durationMinutes: shift.duration_minutes,
+                            location: shift.location,
+                            requiredHeadcount: shift.required_headcount,
+                          }} />
+                        )}
+                        <DeleteShiftButton id={shift.id} location={shift.location} schedule={schedule} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
-          {coordinator && <NewShiftForm programId={program.id} timeZone={timeZone} />}
+          {coordinator && <ShiftForm programId={program.id} timeZone={timeZone} />}
         </div>
       </section>
 

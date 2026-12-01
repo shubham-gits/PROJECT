@@ -182,6 +182,18 @@ The coordinator can enter a date, start time, duration, location, and headcount 
 
 The service reads the start time in the organization’s time zone and computes the end from the duration. It writes the shift and its `created` event together. Production HTTP checks on disposable PostgreSQL verified coordinator-only creation, validation, scoped reads, and a single successful creation when duplicate requests raced. A forced event insert failure rolled back the shift. Lint, type checking, all 18 tests, and the production build passed.
 
+## 38. Edit shifts and preserve signup history
+
+Coordinators can edit a shift from its program page. The service rejects edits to Closed shifts, reductions below the active signup count, and time changes that would overlap another signup. A successful edit records `updated` and also records `state_changed` when the fill state moves.
+
+Browser checks covered a rejected headcount and a successful edit that moved a shift from Filled to Partially Filled. PostgreSQL tests covered rollback after an overlap, adjacent shifts sharing a time boundary, and the alert reset through local day three. Lint, type checking, all 20 tests, and the production build passed.
+
+## 39. Soft-delete shifts and complete Phase 4
+
+Coordinators can create, edit, and delete shifts from the program page. Deletion hides the shift, cancels its active signups, and records a cancellation event for each one in the same transaction. A Closed shift with active signups is protected so its completed commitments stay intact. Program members see the schedule within their memberships.
+
+Browser verification covered creation, editing, cancelling a delete confirmation, deleting with active signups, and the server error shown when another tab had already deleted the shift. Keyboard focus returned to the shift list after deletion. PostgreSQL checks verified the duration, headcount, and end-time constraints, rollback if a cancellation event fails, and reuse of a deleted shift's time slot. Lint, type checking, all 24 tests, and the production build passed.
+
 ## Next checkpoint
 
-Add coordinator shift editing with the headcount, closure, and overlap rules.
+Start Phase 5 with the signup transaction and its membership, capacity, and overlap rules.

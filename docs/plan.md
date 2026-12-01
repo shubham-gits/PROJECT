@@ -27,6 +27,10 @@
 
 14. Started Phase 4 with coordinator shift creation and a shift list on the program page. PostgreSQL checks covered duplicate requests, time conversion, and rollback when the creation event fails. Shift editing comes next.
 
+15. Added shift editing and verified the headcount, closure, and overlap rules. The edit records any fill-state change and resets the dismissal when a Filled shift becomes understaffed within the alert window. Shift deletion comes next.
+
+16. Completed Phase 4 with soft deletion and cancellation events. A full browser walkthrough verified shift creation, editing, and deletion. PostgreSQL checks covered the shift constraints and deletion rollback. The signup transaction starts Phase 5.
+
 ## Working budget
 
 The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.

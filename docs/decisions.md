@@ -71,3 +71,15 @@ Removal locks the membership and then checks for active signups in that program.
 ## Decision 11 · Use the organization’s time zone for shift entry
 
 Coordinators enter a calendar date and start time. A browser or server in another zone could interpret those inputs differently. The create service resolves them in `ORG_TIMEZONE` on PostgreSQL and adds the duration in elapsed minutes. The program page displays the schedule in the same zone. The HTTP check used a 01:15 start in Asia/Kolkata and verified that it stored as 19:45 UTC on the previous date.
+
+The alert window covers today through three calendar days ahead in `ORG_TIMEZONE`, and the shift must still be in progress or upcoming. An edit from Filled to Partially Filled clears a previous dismissal inside that window. A test verified the reset late on local day three and kept the dismissal on day four.
+
+## Decision 12 · Reuse the database overlap constraint for shift edits
+
+A separate conflict query in the edit service could miss a signup committed between the query and the update. The edit locks the shift before counting active signups. When the time changes, the existing trigger updates the active signup windows and PostgreSQL checks them against the exclusion constraint. If a window overlaps another signup for the same volunteer, the shift change, signup windows, and timeline writes roll back together.
+
+## Decision 13 · Soft-delete shifts and cancel active signups together
+
+Setting `deleted_at` keeps the shift and its history. The same transaction cancels each active signup and records a cancellation event with the coordinator, volunteer, and signup. This frees the volunteer's time for another shift and keeps earlier cancellations intact. A retry finds the shift already deleted and returns 404 without creating more events.
+
+A Closed shift with active signups can’t be deleted because that would cancel completed commitments. An empty Closed shift can be deleted. A test forced the cancellation event write to fail and verified that both the shift and its active signup were restored by the rollback.
