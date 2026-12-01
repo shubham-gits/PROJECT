@@ -4,17 +4,15 @@ import postgres from "postgres";
 
 let client: postgres.Sql | undefined;
 
-export function getDb(): postgres.Sql {
-  if (client) return client;
-
-  const connectionString = process.env.DATABASE_URL;
+export function connectDatabase(variable: "DATABASE_URL" | "DIRECT_URL"): postgres.Sql {
+  const connectionString = process.env[variable];
   if (!connectionString) {
-    throw new Error("DATABASE_URL is required.");
+    throw new Error(`${variable} is required.`);
   }
 
   const url = URL.parse(connectionString);
   if (!url || !url.hostname || !["postgres:", "postgresql:"].includes(url.protocol)) {
-    throw new Error("DATABASE_URL must be a PostgreSQL connection URL.");
+    throw new Error(`${variable} must be a PostgreSQL connection URL.`);
   }
 
   const isSupabase =
@@ -30,7 +28,11 @@ export function getDb(): postgres.Sql {
     : undefined;
 
   const options = { max: 1, prepare: false };
-  client = postgres(connectionString, ssl ? { ...options, ssl } : options);
+  return postgres(connectionString, ssl ? { ...options, ssl } : options);
+}
+
+export function getDb(): postgres.Sql {
+  client ??= connectDatabase("DATABASE_URL");
   return client;
 }
 
