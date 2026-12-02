@@ -11,6 +11,7 @@ import { GET as getAlerts } from "@/app/api/alerts/route";
 import { GET as getDashboard } from "@/app/api/dashboard/route";
 import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
+import { getVolunteerDashboardShifts } from "@/server/dashboard";
 import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
 import { setProgramArchived } from "@/server/programs";
@@ -899,6 +900,36 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       byProgram: [],
       weeklySignups: signupSeries([0, 0, 0, 0, 0, 0, 0, 0]),
     });
+  });
+
+  test("shows scoped upcoming signups and compatible available shifts on the volunteer dashboard", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2035-03-01T08:00:00Z") });
+    const participant = await addVolunteer("personal-dashboard");
+    const other = await addVolunteer("personal-dashboard-other");
+    const joined = await addEmptyShift("Personal dashboard schedule", new Date("2035-03-01T10:00:00Z"));
+    const programId = joined.program_id;
+    const backToBack = await addProgramShift(programId, new Date("2035-03-01T11:00:00Z"));
+    const later = await addProgramShift(programId, new Date("2035-03-01T16:00:00Z"));
+    const nextDay = await addProgramShift(programId, new Date("2035-03-02T10:00:00Z"));
+    await addProgramShift(programId, new Date("2035-03-03T10:00:00Z"));
+    await addProgramShift(programId, new Date("2035-03-01T10:30:00Z"));
+    await addProgramShift(programId, new Date("2035-03-01T07:00:00Z"));
+    const full = await addProgramShift(programId, new Date("2035-03-01T09:00:00Z"));
+    const archived = await addEmptyShift("Personal dashboard archive", new Date("2035-03-01T12:00:00Z"));
+    const exclusive = await addEmptyShift("Personal dashboard private", new Date("2035-03-01T13:00:00Z"));
+    await addProgramMembers(programId, participant, other);
+    await addProgramMembers(archived.program_id, participant);
+    await addProgramMembers(exclusive.program_id, other);
+    await createSignup(participant, joined.id);
+    await createSignup(other, full.id);
+    await setProgramArchived(coordinator, archived.program_id, true);
+
+    const result = await getVolunteerDashboardShifts(participant);
+    expect(result.upcoming.map(({ id }) => id)).toEqual([joined.id]);
+    expect(result.available.map(({ id }) => id)).toEqual([backToBack.id, later.id, nextDay.id]);
+    const noMemberships = await addVolunteer("personal-dashboard-empty");
+    await expect(getVolunteerDashboardShifts(noMemberships)).resolves.toEqual({ upcoming: [], available: [] });
+    await expect(getVolunteerDashboardShifts(coordinator)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   test("keeps row-level security enabled on project tables and applies it through the shift view", async () => {

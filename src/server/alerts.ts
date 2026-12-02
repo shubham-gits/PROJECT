@@ -33,7 +33,7 @@ function matchingAlerts(sql: postgres.Sql | postgres.TransactionSql, actor: Acco
   `;
 }
 
-export async function listAlerts(actor: Account): Promise<AlertShift[]> {
+export async function listAlerts(actor: Account, limit?: number): Promise<AlertShift[]> {
   const sql = getDb();
   return sql<AlertShift[]>`
     SELECT shifts.id, shifts.program_id, programs.name AS program_name,
@@ -41,6 +41,7 @@ export async function listAlerts(actor: Account): Promise<AlertShift[]> {
            shifts.required_headcount, shifts.signup_count, shifts.state
     ${matchingAlerts(sql, actor, now())}
     ORDER BY shifts.starts_at, shifts.id
+    LIMIT ${limit ?? null}
   `;
 }
 

@@ -127,6 +127,12 @@
     }
 }
 
+@media (min-width: 80rem) {
+  .site-header-content:has([data-dashboard-navigation]) {
+    max-width: 88rem;
+  }
+}
+
 @layer components {
   .control-focus,
   .action-primary,

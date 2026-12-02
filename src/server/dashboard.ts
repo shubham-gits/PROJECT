@@ -1,7 +1,7 @@
-import type { Account } from "./auth/access.ts";
+import { requireRole, type Account } from "./auth/access.ts";
 import { now, organizationTimeZone } from "./clock.ts";
 import { getDb } from "./db.ts";
-import type { ShiftState } from "./shifts.ts";
+import type { ShiftState, ShiftSummary } from "./shifts.ts";
 
 type Dashboard = {
   weekStart: string;
@@ -10,6 +10,41 @@ type Dashboard = {
   byProgram: { id: string; name: string; shifts: number }[];
   weeklySignups: { weekStart: string; signups: number }[];
 };
+
+export type DashboardShift = Pick<ShiftSummary, "id" | "location" | "starts_at" | "ends_at" | "signup_count" | "required_headcount" | "state"> & {
+  program_name: string;
+};
+
+export async function getVolunteerDashboardShifts(actor: Account) {
+  requireRole(actor, "volunteer");
+  const sql = getDb();
+  const shifts = await sql<(DashboardShift & { joined: boolean })[]>`
+    WITH eligible AS (
+      SELECT shifts.id, programs.name AS program_name, shifts.location, shifts.starts_at, shifts.ends_at,
+        shifts.signup_count, shifts.required_headcount, shifts.state, own_signup.id IS NOT NULL AS joined
+      FROM public.program_members AS members
+      JOIN public.programs ON programs.id = members.program_id AND programs.archived_at IS NULL
+      JOIN public.shift_status AS shifts ON shifts.program_id = programs.id
+      LEFT JOIN public.signups AS own_signup ON own_signup.shift_id = shifts.id
+        AND own_signup.volunteer_id = members.user_id AND own_signup.status = 'active'
+      WHERE members.user_id = ${actor.id} AND shifts.starts_at >= ${now()} AND shifts.state <> 'closed'
+        AND (own_signup.id IS NOT NULL OR (shifts.state IN ('open', 'partial') AND NOT EXISTS (
+          SELECT 1 FROM public.signups AS conflict
+          WHERE conflict.volunteer_id = members.user_id AND conflict.status = 'active'
+            AND conflict.during && tstzrange(shifts.starts_at, shifts.ends_at, '[)')
+        )))
+    ), ranked AS (
+      SELECT eligible.*, row_number() OVER (PARTITION BY joined ORDER BY starts_at, id) AS position
+      FROM eligible
+    )
+    SELECT id, program_name, location, starts_at, ends_at, signup_count, required_headcount, state, joined
+    FROM ranked WHERE position <= 3 ORDER BY starts_at, id
+  `;
+  return {
+    upcoming: shifts.filter(shift => shift.joined),
+    available: shifts.filter(shift => !shift.joined),
+  };
+}
 
 export async function getDashboard(actor: Account): Promise<Dashboard & { timeZone: string }> {
   const zone = organizationTimeZone();

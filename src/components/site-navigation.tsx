@@ -69,6 +69,7 @@ export function SiteNavigation({ account, alertCount }: {
   alertCount: number;
 }) {
   const pathname = usePathname();
+  const dashboard = pathname === "/dashboard";
   const [menuOpen, setMenuOpen] = useState(false);
   const menuLinks = useRef<HTMLDivElement>(null);
 
@@ -103,11 +104,13 @@ export function SiteNavigation({ account, alertCount }: {
 
   return (
     <>
-      <div className="hidden items-center gap-3 lg:flex">
+      <div data-dashboard-navigation={dashboard || undefined} className="hidden items-center gap-3 lg:flex">
         <nav aria-label="Main navigation" className="flex items-center gap-1">
-          {destinations.map(destination => (
-            <PageLink key={destination.href} destination={destination} pathname={pathname} />
-          ))}
+          <div className={cn("flex items-center gap-1", dashboard && "xl:hidden")}>
+            {destinations.map(destination => (
+              <PageLink key={destination.href} destination={destination} pathname={pathname} />
+            ))}
+          </div>
           <AlertsLink pathname={pathname} count={alertCount} />
         </nav>
         <div className="flex items-center gap-3 border-l border-slate-200 pl-3">
