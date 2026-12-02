@@ -67,13 +67,32 @@
 
 34. Verified the first Vercel deployment. The public landing and sign-in pages loaded, and the Vercel dashboard confirmed `b8262da` as the production source. The live health check failed while the Production environment listed no project variables.
 
-35. Verified the redeployment in the browser. The public landing and sign-in pages loaded, and the live health check returned `status: ok` and the full SHA for `b8262da`. A read-only Supabase check found no demo accounts. The hosted seed and live role walkthrough are pending.
+35. Verified the redeployment in the browser. The public landing and sign-in pages loaded, and the live health check returned `status: ok` and the full SHA for `b8262da`. The hosted database had no demo accounts at this check.
+
+36. Seeded the hosted database and verified two coordinators, twelve volunteers, four programs, and fourteen shifts. Both demo roles signed in and out on Vercel and received correctly scoped dashboard and alert data. The health endpoint reported `d2d9e7e`.
+
+37. Verified all ten goals against the production API and rendered pages on `d2d9e7e`. The walkthrough ended with both test programs archived, no test memberships or upcoming signups, and the original reviewer fixture counts confirmed. Moving the Vercel function to Mumbai is pending.
 
 ## Phase 10 deployment settings
 
-- Use Mumbai (`bom1`) for Vercel Functions to match the Supabase region (`ap-south-1`). [Vercel region list](https://vercel.com/docs/regions)
+- Use Mumbai (`bom1`) for Vercel Functions to match the Supabase region (`ap-south-1`). The live walkthrough's health response routed through `bom1` and `iad1`, which indicates function execution in `iad1`. Change the function region and recheck the live response after redeploying. [Vercel region list](https://vercel.com/docs/regions) · [Vercel request routing](https://vercel.com/blog/life-of-a-vercel-request-navigating-the-edge-network#practical-example)
 - Set `DATABASE_URL`, `SESSION_SECRET`, and `ORG_TIMEZONE` for the production app. Keep `DIRECT_URL` in the local environment for migrations and seed commands. The running app uses the transaction pooler.
 - Verify that the live `/api/health` response reports the deployed Git SHA through `VERCEL_GIT_COMMIT_SHA`. Then sign in as both demo roles and follow the live walkthrough. [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
+
+### Phase 10 live walkthrough
+
+| Goal | Production check on `d2d9e7e` |
+| --- | --- |
+| 1. Accounts and roles | Both demo roles signed in. A volunteer could neither create a program nor query shifts outside their program scope. |
+| 2. Programs | A coordinator created and edited a program, archived it, confirmed its shift remained, and restored it to the default list. |
+| 3. Shift management | A new shift appeared on the program page, accepted edits, and was unavailable after soft deletion. |
+| 4. Shift lifecycle | All four states appeared. The app rejected extra signups, cross-program overlap, cancellation by another volunteer, early closure, and signups or cancellations after closure. |
+| 5. Membership | A nonmember's signup was refused. A coordinator added the volunteer, who then signed up. Removing a member with an upcoming signup was refused. |
+| 6. Shift discovery | Program and location search, combined filters, and all three sorts passed. The rendered page showed one result and the three-result total. |
+| 7. Schedule and roster | The recurring report showed one creation, one holiday, and one existing slot. The coordinator's CSV included zero hours, active hours, and hours on a Closed shift. |
+| 8. Dashboard | Both roles saw four weekly totals, breakdowns by state and program, and eight weeks of signups including zero weeks. |
+| 9. Timeline | The shift page rendered creation, attributed signups and cancellations, state changes, and a coordinator note. The timeline had no edit or delete controls. |
+| 10. Alerts | Dismissal hid the alert for both roles and reduced the badge. Cancelling a signup on a Filled shift restored the alert and badge. |
 
 ## Phase 9 safeguard review
 

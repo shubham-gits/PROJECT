@@ -306,6 +306,18 @@ Vercel marked the deployment of `b8262da` as Ready, and the public landing and s
 
 The live `/api/health` endpoint returned `status: ok` and commit `b8262daa8192cb74432a4cf34d0a0ddc0fd9ebfa`, which matched the expected Git commit. The public landing page loaded and its Sign in link opened the sign-in form. A read-only Supabase query found none of the expected demo coordinator or volunteer accounts.
 
+## 59. Seed Supabase and verify both live roles
+
+The hosted seed created two coordinators, twelve volunteers, three active programs, one archived program, and fourteen shifts covering all four fill states. The database check found 22 memberships, 15 active signups, one cancelled signup, and two dismissed alerts. The demo passwords are stored in the ignored local environment file.
+
+On Vercel, both demo roles signed in, received a secure session cookie, loaded their dashboard and alerts, and signed out. The coordinator saw three programs and four alerts. The volunteer saw two programs and three alerts. The health endpoint reported `status: ok` on `d2d9e7e`.
+
+## 60. Walk through all ten goals on Vercel
+
+All ten live checks passed on `d2d9e7e`. The walkthrough used both demo roles, the production API, and rendered pages for the programs, shift search, alerts, dashboard, and timeline. It covered signup and closure rules, the recurring schedule report and roster CSV, and the alert returning after a cancellation.
+
+I archived the two test programs and removed their temporary memberships and upcoming signups. A read-only database check confirmed the original seed still has four programs, fourteen shifts, 22 memberships, 15 active signups, and two dismissed alerts. The live health response still indicates that the function runs in `iad1`.
+
 ## Next checkpoint
 
-Seed the hosted demo accounts and date-relative fixtures, confirm the Vercel function region, and walk through both roles on the live site.
+Set the Vercel function region to Mumbai, redeploy, and verify the region and deployed SHA. Refresh the date-relative seed shortly before submission.
