@@ -400,6 +400,22 @@ The program tabs filter loaded data and keep their URL and browser history witho
 
 Playwright reproduced the original hidden-program behaviour and verified that the fix shows the new program during a delayed refresh. It also confirmed shift creation, the saved schedule, client-side filtering, volunteer access restrictions and the loading fallback on delayed Programs navigation. The sampled warm coordinator requests on the existing Vercel build took 76–234 ms. The reported 9–15-second delay was not reproduced. All 48 tests and the production build passed.
 
+## 75. Link the dashboard totals and audit the assignment
+
+Each weekly total opens the records behind it. The shifts and Open cards use the existing server-side date and state filters. Signup activity groups signups by shift using the signup date, and closures use the recorded close date. Both activity pages keep the dashboard's role scope.
+
+Playwright verified all four counts and destinations for both roles, including keyboard activation and empty reports. Lint, type checking, the production build, and all 48 tests passed on the local setup with disposable PostgreSQL. The [README audit](assessment/readme-compliance.md) records the remaining submission gaps and the current roster export scope.
+
+## 76. Complete the reviewer documents
+
+The architecture now describes the browser, application and database responsibilities, the signup transaction, and the scope choices. The work plan records the build order and separates the 12-hour budget from untracked actual time. The submission includes the live and repository links, verified reviewer accounts, the stack and an honest goal checklist.
+
+## 77. Retain former volunteers’ roster hours
+
+The coordinator CSV includes current members and volunteers with qualifying signups in the program. It keeps one row per person, zero hours for members without signups, and historical hours after membership removal. Cancelled signups and deleted shifts are excluded.
+
+The strengthened PostgreSQL tests reproduced the missing rows on the previous query and passed with the fix. All 48 tests passed. Playwright downloaded the archived-program roster and verified the recurring generator’s created, holiday and duplicate outcomes. Goal 7 is marked Done in the submission.
+
 ## Next checkpoint
 
-Review the coordinator workflow, then verify navigation on the next deployment.
+Review the submission, finish the prompt log, and refresh the hosted demo fixtures.

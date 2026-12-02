@@ -120,6 +120,8 @@ The roster sums active signup minutes for current members, including minutes on 
 
 Text cells are quoted, and embedded quotes are doubled. A cell that starts with `=`, `+`, `-`, or `@` after leading whitespace gets an apostrophe before the original text. A legitimate name starting with a plus or minus therefore has an extra apostrophe in the raw CSV.
 
+**Later revised.** Current membership and qualifying signups now both contribute volunteer IDs to the roster. The union gives each volunteer one row and preserves signup hours after membership removal. Current members with no qualifying signups still show zero hours. The hours continue to reflect active signups for shifts that have no deletion record.
+
 ## Decision 20 · Share the alert window between reads and resets
 
 PostgreSQL compares each shift’s local start date with the reference date in `ORG_TIMEZONE`. The date difference must be zero through three days, and the shift’s end time must be later than the reference time. The list and the existing dismissal reset use the same predicate.
@@ -209,3 +211,7 @@ The coordinator preview sits above the totals and uses the Alerts page’s exist
 ## Decision 37 · Reuse the shift form and update program tabs locally
 
 The dashboard and Shifts page link to the coordinator scheduling form. It reuses the existing form and program-scoped create endpoint, so the same scheduling and archive rules apply. Program creation uses the saved response to show the program in Active before the background refresh. Active and Archived share the loaded program list and keep the selected tab in the URL.
+
+## Decision 38 · Link each dashboard total to its matching records
+
+The scheduled and Open totals reuse shift discovery with the reporting week's date filters. Signup activity uses the date the signup was made and groups counts by shift. Closure activity uses the date the coordinator closed the shift. The activity pages use the dashboard's role scope, so they explain the counts without showing other volunteers’ personal details.

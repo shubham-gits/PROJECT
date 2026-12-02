@@ -1,17 +1,32 @@
 # Architecture
 
-Answer each of these, in your own words, once the system has taken real shape.
+Volunteer Scheduling serves one organisation. Coordinators manage programs, memberships, shifts and rosters. Volunteers see the programs they belong to and manage their own signups. Both roles use the same application and database.
 
-- What are the moving pieces, and how do they talk to each other?
-- Where does each piece run?
-- What is the request path for one representative user action, end to end?
-- What did you decide *not* to build, and why?
+## Moving pieces and where they run
+
+| Piece | Where it runs | Responsibility |
+| --- | --- | --- |
+| Browser UI | The user's browser | React controls handle forms, dialogs and feedback. Navigation and server-rendered results use Next.js App Router. Client forms send same-origin requests for actions such as signup and shift creation. |
+| Page rendering and HTTP API | Node.js on Vercel in Mumbai | Server Components load page data directly from the server modules. Route handlers expose JSON actions and the roster CSV. They validate write origins and use the same service layer as the pages. |
+| Authentication and scheduling services | `src/server` in the same Next.js deployment | Bcrypt verifies passwords and a signed HttpOnly cookie carries the session user ID. The server loads the current account from PostgreSQL and checks the role and relevant membership. Domain services own capacity, lifecycle and archive rules. |
+| PostgreSQL | Supabase in Mumbai | Stores accounts, programs, memberships, shifts, signups, events and alert dismissals. It enforces foreign keys, unique active slots, non-overlapping active signups and append-only history. The `shift_status` view derives fill state from active signups and closure. |
+| Migrations and demo seed | A developer machine or disposable CI environment | The scripts apply numbered migrations and insert demo fixtures. The application connects through the transaction pooler using `DATABASE_URL`. Migrations and seeding use `DIRECT_URL`. All database URLs and the session signing key come from environment variables. |
+
+Page data flows from the browser to the App Router, through a server module, and into PostgreSQL. A JSON action follows the same path through a route handler. After successful writes, the browser refreshes affected server-rendered data. Calendar filters, recurring shifts, alerts, and dashboard weeks use the organisation's configured time zone, `Asia/Kolkata` in the demo.
+
+Role and membership checks run before scoped reads and inside services that mutate data. PostgreSQL protects invariants that must hold across simultaneous requests. Row-level security blocks direct access through unprivileged database API roles. The deployed server uses a privileged database connection, so isolation between application users depends on server-side checks. [Schema and integrity rules](schema.md) · [Deployment settings](plan.md#phase-10-deployment-settings)
 
 ## Signup request path
 
 1. `POST /api/shifts/:shiftId/signups` checks the request origin, reads the signed session, and loads the account from PostgreSQL. The service validates the request and determines which volunteer the caller can sign up.
-2. The service opens a Read Committed transaction and locks the shift row. It checks the volunteer’s membership and the program’s archive status while holding the relevant rows until the transaction ends. It looks for an existing active signup before reading the active count from `shift_status`.
+2. The service opens a Read Committed transaction and locks the shift row. It locks the relevant membership and program rows while checking membership, archive status and closure. It checks for an existing active signup and reads the active count from `shift_status` under the shift lock.
 3. If a spot is available, the service inserts the signup. A database trigger copies the shift time window, and PostgreSQL checks it against the volunteer’s other active signups.
 4. The service adds a `signup` event and records the old and new fill states when they differ. The API returns 201 after the transaction commits. A failure rolls back the signup and its timeline entries together.
 
 The shift detail page reads the same server-side service as the detail API. Coordinators receive the active roster. Volunteers receive their own signup and the aggregate count after the service checks program membership. The page refreshes after a successful action so it displays the current derived state.
+
+## Scope decisions
+
+- A single Next.js deployment keeps browser and API actions on the same origin and allows server-rendered pages and API handlers to share the scheduling services.
+- The roster measures scheduled signup hours. Attendance tracking would require a check-in and reconciliation workflow, so it was deferred along with reminders, waitlists and team signups.
+- Sessions use signed cookies. Immediate cross-device revocation and a dedicated non-owner hosted database role were left for a separate hardening pass. The assignment prioritised the two-role workflow and the correctness of concurrent scheduling changes.

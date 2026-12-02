@@ -1,6 +1,10 @@
 # Plan
 
-## Build order so far
+## Build order
+
+The [original work plan](../Volunteer%20Scheduling%20%E2%80%94%20Work%20Plan.md) defined the phases. I started with a repeatable build and tested PostgreSQL constraints before adding pages. Accounts, memberships and shift management came next because signups depend on all three. Discovery, reporting and alerts followed once the lifecycle produced reliable data. Demo seeding and live verification came last.
+
+The checkpoints below record the order as it happened. References to the next step describe the state at that checkpoint.
 
 1. Reviewed the assignment and blueprint first. I clarified where the scheduling rules are enforced and how two concurrent signups compete for the last spot.
 2. Built the minimal Next.js app and verified that the production build served the home page. That gave me a working baseline before adding tooling.
@@ -75,6 +79,12 @@
 
 38. Completed Phase 10 after switching the Vercel function region to Mumbai and verifying the production redeploy. `/api/health` returned `status: ok` on `d2d9e7e`. Both demo roles signed in, loaded their dashboards in Mumbai, and signed out. Submission documentation comes next.
 
+39. Refined the signed-in UI after observing it in the browser. Added role-specific entry, prioritised the coordinator's staffing alerts and the volunteer's next shift, and made shift creation and newly created programs easier to find. Each dashboard card now links to its matching records in the local revision.
+
+40. Rechecked the brief against the completed workflows and documentation. The live demo still worked for both roles on `3cbf152`. The strict review found that the CSV excludes former members with recorded signup hours and that the hosted sample schedule only ran through December 5 at the time of the check. [README audit](../assessment/readme-compliance.md)
+
+41. Extended the roster CSV to keep qualifying signup hours after a volunteer leaves a program. Verified the download from an archived program, a zero-hour current member, and recurring schedule results for a created slot, a holiday, and a duplicate.
+
 ## Phase 10 deployment settings
 
 - Vercel Functions run in Mumbai (`bom1`), matching the Supabase region (`ap-south-1`). The health and dashboard responses confirmed `bom1` after the redeploy. [Vercel region list](https://vercel.com/docs/regions) · [Vercel request routing](https://vercel.com/blog/life-of-a-vercel-request-navigating-the-edge-network#practical-example)
@@ -132,25 +142,25 @@ The integration suite ran against disposable PostgreSQL 16.16. The earlier Supab
 
 ## Working budget
 
-The assignment suggests about 12 hours in total. I did not track time during the completed checkpoints. The allocations below are planning figures I set after the initial setup. I will log actual time after each remaining session.
+The assignment suggests about 12 hours of work. The allocations below describe the intended sessions. Actual elapsed time was not logged, so there is no reliable overall total or session-by-session comparison.
 
 | Work | Budget allocation | Actual time |
 | --- | ---: | --- |
 | Blueprint review, scaffold and initial tooling | 2 h | Untracked |
 | Finish Phase 0, verify connectivity and build the database foundation | 2 h | Untracked |
-| Authentication, roles, programs, memberships and shift management | 2 h | Pending |
-| Signup, cancellation, closure, timeline and real PostgreSQL rule tests | 2 h | Pending |
-| Shift discovery, recurring schedules, CSV export, alerts and dashboard | 2.5 h | Pending |
-| Seed data, deployment verification and submission | 1.5 h | Pending |
-| **Total planned** | **12 h** | |
+| Authentication, roles, programs, memberships and shift management | 2 h | Untracked |
+| Signup, cancellation, closure, timeline and real PostgreSQL rule tests | 2 h | Untracked |
+| Shift discovery, recurring schedules, CSV export, alerts and dashboard | 2.5 h | Untracked |
+| Seed data, deployment verification and submission | 1.5 h | Untracked |
+| **Total** | **12 h planned** | **Untracked** |
 
 ## Scope decisions
 
-All ten required goals are still in scope. Stretch goals are deferred. If a session overruns, I will simplify presentation first and record any incomplete requirement in SUBMISSION.md.
+The core ten goals took priority. Reminders, waitlists, attendance tracking and the other stretch ideas were deferred. The dashboard uses a CSS signup chart, and the roster reports scheduled signup hours in three CSV columns.
 
 ## UI/UX blueprint follow-through
 
-The local release pass covers the role-aware interface and all eleven verified audit findings. The integration suite and browser checks exercised all ten assignment goals. The hosted verification for this revision follows repository review and deployment.
+The local release pass covers the role-aware interface and all eleven findings from the initial UI audit. The integration suite and browser checks exercised all ten feature areas. Later dashboard links passed locally, and both hosted roles were checked on `3cbf152`.
 
 The isolated measurements support keeping the current query structure for the demo. Revisit broad search, exact totals and dashboard history if real program data approaches the larger fixture size. Program shifts, roster and timeline remained complete in the dense mobile check. Measure representative hosted traffic before introducing additional caching or pagination.
 
