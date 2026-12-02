@@ -11,7 +11,7 @@ import { GET as getAlerts } from "@/app/api/alerts/route";
 import { GET as getDashboard } from "@/app/api/dashboard/route";
 import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
-import { getVolunteerDashboardShifts } from "@/server/dashboard";
+import { getDashboardActivity, getVolunteerDashboardShifts } from "@/server/dashboard";
 import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
 import { setProgramArchived } from "@/server/programs";
@@ -900,6 +900,18 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       byProgram: [],
       weeklySignups: signupSeries([0, 0, 0, 0, 0, 0, 0, 0]),
     });
+
+    const coordinatorSignups = await getDashboardActivity(coordinator, "signups");
+    const volunteerSignups = await getDashboardActivity(volunteer, "signups");
+    expect(coordinatorSignups.weekStart).toBe("2033-01-03");
+    expect(coordinatorSignups.items.map(({ id, count }) => [id, count])).toEqual([
+      [closed.id, 1], [partial.id, 1], [privateShift.id, 1], [next.id, 1],
+    ]);
+    expect(volunteerSignups.items.map(({ id }) => id)).toEqual([closed.id, partial.id, next.id]);
+    const volunteerClosures = await getDashboardActivity(volunteer, "closed");
+    expect(volunteerClosures.items.map(({ id }) => id)).toEqual([earlier.id, closed.id]);
+    expect((await getDashboardActivity(noMember, "signups")).items).toEqual([]);
+    expect((await getDashboardActivity(noMember, "closed")).items).toEqual([]);
   });
 
   test("shows scoped upcoming signups and compatible available shifts on the volunteer dashboard", async () => {

@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck, CircleDashed, FolderOpen, LayoutDashboard, Plus, Search, UsersRound } from "lucide-react";
+import { ArrowRight, CalendarDays, CircleCheck, CircleDashed, FolderOpen, LayoutDashboard, Plus, Search, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,7 +6,8 @@ import type { CSSProperties } from "react";
 
 import { ShiftStatus } from "@/components/shift-status";
 import { accountDestination } from "@/lib/account-destination";
-import { loginHref } from "@/lib/login-destination";
+import { dashboardWeek } from "@/lib/dashboard-week";
+import { loginHref, pagePath } from "@/lib/login-destination";
 import { listAlerts } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getDashboard, getVolunteerDashboardShifts } from "@/server/dashboard";
@@ -36,27 +37,23 @@ export default async function DashboardPage() {
   ]);
   const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = dashboard;
   const [nextShift, ...laterShifts] = personal?.upcoming ?? [];
-  const weekFrom = new Date(`${weekStart}T00:00:00Z`);
-  const weekThrough = new Date(weekFrom);
-  weekThrough.setUTCDate(weekThrough.getUTCDate() + 6);
-  // Week dates already represent local calendar dates in the reporting zone.
-  const dateRange = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+  const { weekEnd, period } = dashboardWeek(weekStart, timeZone);
+  const weekFilter = { from: weekStart, to: weekEnd };
   const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const number = new Intl.NumberFormat("en-GB");
   const peak = Math.max(1, ...weeklySignups.map(({ signups }) => signups));
   const shiftTotal = Math.max(1, totals.shifts);
   const metrics = [
-    { label: "Shifts this week", value: totals.shifts, Icon: CalendarDays },
-    { label: "Open shifts this week", value: totals.openShifts, Icon: CircleDashed },
-    { label: "Signups made this week", value: totals.signups, Icon: UsersRound },
-    { label: "Shifts closed this week", value: totals.closedShifts, Icon: CircleCheck },
+    { label: "Shifts this week", value: totals.shifts, Icon: CalendarDays, href: pagePath("/shifts", weekFilter) },
+    { label: "Open shifts this week", value: totals.openShifts, Icon: CircleDashed, href: pagePath("/shifts", { ...weekFilter, state: "open" }) },
+    { label: "Signups made this week", value: totals.signups, Icon: UsersRound, href: "/dashboard/activity/signups" },
+    { label: "Shifts closed this week", value: totals.closedShifts, Icon: CircleCheck, href: "/dashboard/activity/closed" },
   ];
   const destinations = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: accountDestination(user.role), label: coordinator ? "Programs" : "My Programs", icon: FolderOpen },
     { href: "/shifts", label: "Find shifts", icon: Search },
   ];
-  const period = `${dateRange.formatRange(weekFrom, weekThrough)} · ${timeZone}`;
 
   return (
     <div className="mx-auto grid max-w-[88rem] gap-6 px-5 py-7 sm:px-8 sm:py-10 xl:grid-cols-[12rem_minmax(0,1fr)]">
@@ -117,9 +114,13 @@ export default async function DashboardPage() {
           )}
 
           <dl aria-label="Weekly totals" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            {metrics.map(({ label, value, Icon }) => (
-              <div key={label} className={`${panel} grid content-start gap-1`}>
-                <dt className="row-start-2 text-sm font-medium text-slate-700">{label}</dt>
+            {metrics.map(({ label, value, Icon, href }) => (
+              <div key={label} className={`${panel} relative grid content-start gap-1 hover:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-800`}>
+                <dt className="row-start-2">
+                  <Link href={href} prefetch={false} className="flex items-center justify-between gap-1.5 rounded-sm text-sm font-semibold text-emerald-900 focus:outline-none after:absolute after:inset-0">
+                    {label}<ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                  </Link>
+                </dt>
                 <dd className="row-start-1 flex items-start justify-between gap-2">
                   <span className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-4xl">{number.format(value)}</span>
                   <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-900 sm:size-9">

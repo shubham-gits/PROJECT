@@ -1,3 +1,5 @@
+import type postgres from "postgres";
+
 import { requireRole, type Account } from "./auth/access.ts";
 import { now, organizationTimeZone } from "./clock.ts";
 import { getDb } from "./db.ts";
@@ -10,6 +12,33 @@ type Dashboard = {
   byProgram: { id: string; name: string; shifts: number }[];
   weeklySignups: { weekStart: string; signups: number }[];
 };
+
+export type DashboardActivityMetric = "signups" | "closed";
+
+type DashboardActivityRow = {
+  id: string;
+  location: string;
+  program_name: string;
+  starts_at: string;
+  ends_at: string;
+  closed_at: string | null;
+  count: number;
+};
+
+function reportingScope(sql: postgres.Sql, actor: Account, zone: string) {
+  return sql`
+    current_week AS (
+      SELECT date_trunc('week', ${now()}::timestamptz AT TIME ZONE ${zone})::date AS starts_on
+    ), visible_programs AS (
+      SELECT programs.id, programs.name
+      FROM public.programs
+      WHERE programs.archived_at IS NULL AND (${actor.role === "coordinator"} OR EXISTS (
+        SELECT 1 FROM public.program_members
+        WHERE program_id = programs.id AND user_id = ${actor.id}
+      ))
+    )
+  `;
+}
 
 export type DashboardShift = Pick<ShiftSummary, "id" | "location" | "starts_at" | "ends_at" | "signup_count" | "required_headcount" | "state"> & {
   program_name: string;
@@ -50,16 +79,7 @@ export async function getDashboard(actor: Account): Promise<Dashboard & { timeZo
   const zone = organizationTimeZone();
   const sql = getDb();
   const [dashboard] = await sql<Dashboard[]>`
-    WITH current_week AS (
-      SELECT date_trunc('week', ${now()}::timestamptz AT TIME ZONE ${zone})::date AS starts_on
-    ), visible_programs AS (
-      SELECT programs.id, programs.name
-      FROM public.programs
-      WHERE programs.archived_at IS NULL AND (${actor.role === "coordinator"} OR EXISTS (
-        SELECT 1 FROM public.program_members
-        WHERE program_id = programs.id AND user_id = ${actor.id}
-      ))
-    ), weekly_shifts AS (
+    WITH ${reportingScope(sql, actor, zone)}, weekly_shifts AS (
       SELECT shifts.program_id, programs.name, shifts.state
       FROM public.shift_status AS shifts
       JOIN visible_programs AS programs ON programs.id = shifts.program_id
@@ -106,4 +126,37 @@ export async function getDashboard(actor: Account): Promise<Dashboard & { timeZo
     FROM current_week AS week
   `;
   return { ...dashboard, timeZone: zone };
+}
+
+
+export async function getDashboardActivity(actor: Account, metric: DashboardActivityMetric) {
+  const zone = organizationTimeZone();
+  const sql = getDb();
+  const matching = metric === "signups"
+    ? sql`
+        SELECT shifts.id, shifts.location, programs.name AS program_name, shifts.starts_at, shifts.ends_at,
+          NULL::timestamptz AS closed_at, count(*) AS count
+        FROM public.signups
+        JOIN public.shifts ON shifts.id = signups.shift_id AND shifts.deleted_at IS NULL
+        JOIN visible_programs AS programs ON programs.id = shifts.program_id
+        CROSS JOIN current_week AS week
+        WHERE (signups.created_at AT TIME ZONE ${zone})::date BETWEEN week.starts_on AND week.starts_on + 6
+        GROUP BY shifts.id, programs.name
+      `
+    : sql`
+        SELECT shifts.id, shifts.location, programs.name AS program_name, shifts.starts_at, shifts.ends_at,
+          shifts.closed_at, 1 AS count
+        FROM public.shifts
+        JOIN visible_programs AS programs ON programs.id = shifts.program_id
+        CROSS JOIN current_week AS week
+        WHERE shifts.deleted_at IS NULL
+          AND (shifts.closed_at AT TIME ZONE ${zone})::date BETWEEN week.starts_on AND week.starts_on + 6
+      `;
+  const [activity] = await sql<{ weekStart: string; items: DashboardActivityRow[] }[]>`
+    WITH ${reportingScope(sql, actor, zone)}, activity AS (${matching})
+    SELECT to_char(week.starts_on, 'YYYY-MM-DD') AS "weekStart",
+      coalesce((SELECT json_agg(activity ORDER BY coalesce(closed_at, starts_at), id) FROM activity), '[]'::json) AS items
+    FROM current_week AS week
+  `;
+  return { ...activity, timeZone: zone };
 }

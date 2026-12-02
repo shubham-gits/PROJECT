@@ -1,6 +1,9 @@
 import type { Role } from "@/server/auth/access";
 
-const signInPages = new Set(["/dashboard", "/programs", "/my-programs", "/shifts", "/shifts/new", "/alerts"]);
+const signInPages = new Set([
+  "/dashboard", "/dashboard/activity/signups", "/dashboard/activity/closed",
+  "/programs", "/my-programs", "/shifts", "/shifts/new", "/alerts",
+]);
 const detailPath = /^\/(?:programs|shifts)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
 export function safeLoginDestination(value: unknown): string | undefined {
