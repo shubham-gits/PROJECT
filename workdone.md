@@ -292,6 +292,20 @@ I reviewed the error catalogue, input validation, and form feedback. The message
 
 The production HTTP checks verified the recurring date fields, filter feedback, minimum headcount, and closure message. The integration suite covered the membership and sign-in time boundaries. Lint, type checking, all 43 tests, and the production build passed on the locally seeded PostgreSQL setup.
 
+## 56. Start Phase 10 with hosted release checks
+
+The GitHub CI check passed on `b8262da`. Both Supabase poolers connected with TLS verification to PostgreSQL 17.12 in Mumbai (`ap-south-1`). The database has all six migrations, row-level security on all nine project tables, and `security_invoker` on the `shift_status` view.
+
+The local production build returned HTTP 200 from `/api/health` using the hosted database and reported `commit: local`. The hosted database had none of the seeded demo accounts at the preflight check.
+
+## 57. Verify the first Vercel deployment
+
+Vercel marked the deployment of `b8262da` as Ready, and the public landing and sign-in pages loaded at `busyproject-neon.vercel.app`. On the first deployment, `/api/health` returned `INTERNAL_ERROR`, and Vercel's runtime logs reported a failed database health check. The project's Production environment listed no environment variables.
+
+## 58. Verify the Vercel redeployment
+
+The live `/api/health` endpoint returned `status: ok` and commit `b8262daa8192cb74432a4cf34d0a0ddc0fd9ebfa`, which matched the expected Git commit. The public landing page loaded and its Sign in link opened the sign-in form. A read-only Supabase query found none of the expected demo coordinator or volunteer accounts.
+
 ## Next checkpoint
 
-Start Phase 10 with the blueprint’s release checklist and prepare the hosted app for live verification.
+Seed the hosted demo accounts and date-relative fixtures, confirm the Vercel function region, and walk through both roles on the live site.

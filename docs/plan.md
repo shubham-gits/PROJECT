@@ -63,6 +63,18 @@
 
 32. Completed Phase 9 with the error-message review. I clarified the recovery steps for scheduling conflicts and sign-in limits, and verified that the API points to the end-date field when a recurring range is invalid. Deployment comes next.
 
+33. Started Phase 10 with the hosted release checks. GitHub CI passed on `b8262da`, both Supabase poolers connected, and all six migrations and nine row-level security settings were verified. The local production build passed `/api/health` against Supabase.
+
+34. Verified the first Vercel deployment. The public landing and sign-in pages loaded, and the Vercel dashboard confirmed `b8262da` as the production source. The live health check failed while the Production environment listed no project variables.
+
+35. Verified the redeployment in the browser. The public landing and sign-in pages loaded, and the live health check returned `status: ok` and the full SHA for `b8262da`. A read-only Supabase check found no demo accounts. The hosted seed and live role walkthrough are pending.
+
+## Phase 10 deployment settings
+
+- Use Mumbai (`bom1`) for Vercel Functions to match the Supabase region (`ap-south-1`). [Vercel region list](https://vercel.com/docs/regions)
+- Set `DATABASE_URL`, `SESSION_SECRET`, and `ORG_TIMEZONE` for the production app. Keep `DIRECT_URL` in the local environment for migrations and seed commands. The running app uses the transaction pooler.
+- Verify that the live `/api/health` response reports the deployed Git SHA through `VERCEL_GIT_COMMIT_SHA`. Then sign in as both demo roles and follow the live walkthrough. [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
+
 ## Phase 9 safeguard review
 
 The integration suite ran against disposable PostgreSQL 16.16. The earlier Supabase checks are recorded in the [database decisions](decisions.md#phase-1-database-checks).
