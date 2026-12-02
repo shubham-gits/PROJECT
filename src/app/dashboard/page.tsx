@@ -11,8 +11,9 @@ import { loginHref, pagePath } from "@/lib/login-destination";
 import { listAlerts } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getDashboard, getVolunteerDashboardShifts } from "@/server/dashboard";
+import { getVolunteerWaitlist } from "@/server/waitlist";
 
-import { DashboardShiftList, NextShift } from "./dashboard-shift-list";
+import { DashboardShiftList, DashboardWaitlist, NextShift } from "./dashboard-shift-list";
 
 export const metadata: Metadata = { title: "Dashboard | Volunteer Scheduling" };
 
@@ -30,10 +31,11 @@ export default async function DashboardPage() {
   if (!user) redirect(loginHref("/dashboard"));
 
   const coordinator = user.role === "coordinator";
-  const [dashboard, alerts, personal] = await Promise.all([
+  const [dashboard, alerts, personal, waitlist] = await Promise.all([
     getDashboard(user),
     coordinator ? listAlerts(user, 3) : [],
     coordinator ? undefined : getVolunteerDashboardShifts(user),
+    coordinator ? [] : getVolunteerWaitlist(user),
   ]);
   const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = dashboard;
   const [nextShift, ...laterShifts] = personal?.upcoming ?? [];
@@ -97,6 +99,8 @@ export default async function DashboardPage() {
             <DashboardShiftList title="Understaffed shifts" id="dashboard-alerts-title" shifts={alerts} timeZone={timeZone} empty="No understaffed shifts in the alert window." mode="alerts" link={{ href: "/alerts", label: "View all alerts" }} />
           </div>
         )}
+
+        {waitlist.length > 0 && <DashboardWaitlist entries={waitlist} timeZone={timeZone} />}
 
         {personal && (
           <div className={`mt-5 grid items-start gap-5 ${laterShifts.length ? "md:grid-cols-2" : ""}`}>

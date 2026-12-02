@@ -97,6 +97,10 @@ export async function removeMember(actor: Account, id: string, input: unknown): 
     `;
     if (has_upcoming) throw new DomainError("MEMBER_HAS_UPCOMING_SIGNUPS");
 
+    await sql`
+      DELETE FROM public.shift_waitlist AS entries USING public.shifts AS shifts
+      WHERE entries.shift_id = shifts.id AND entries.volunteer_id = ${userId} AND shifts.program_id = ${programId}
+    `;
     await sql`DELETE FROM public.program_members WHERE program_id = ${programId} AND user_id = ${userId}`;
   });
 }

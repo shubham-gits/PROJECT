@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { ShiftCalendarLink } from "@/components/shift-calendar-link";
 import { ShiftStatus } from "@/components/shift-status";
 import { loginHref, pagePath, safeLoginDestination } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { now, organizationTimeZone } from "@/server/clock";
+import { getDb } from "@/server/db";
 import { DomainError } from "@/server/errors";
 import { listMembers } from "@/server/memberships";
 import { getShiftDetails } from "@/server/shifts";
+import { readWaitlistAvailability } from "@/server/waitlist";
 
 import { ShiftActions } from "./shift-actions";
 import { ShiftNoteForm } from "./shift-note-form";
@@ -32,8 +35,15 @@ export default async function ShiftDetailsPage({ params, searchParams }: {
   });
   const coordinator = user.role === "coordinator";
   const archived = Boolean(shift.archived_at);
+  const reference = now();
+  const upcoming = shift.starts_at > reference;
   const acceptingSignups = !archived && (shift.state === "open" || shift.state === "partial");
-  const members = coordinator && acceptingSignups ? await listMembers(user, shift.program_id) : [];
+  const [members, waitlist] = await Promise.all([
+    coordinator && acceptingSignups ? listMembers(user, shift.program_id) : [],
+    !coordinator && upcoming && !archived && shift.state !== "closed" && signups.length === 0
+      ? readWaitlistAvailability(getDb(), shift.id, user.id, shift.required_headcount - Number(shift.signup_count))
+      : undefined,
+  ]);
   const signedUpIds = new Set(signups.map(({ volunteer_id }) => volunteer_id));
   const candidates = members
     .filter(({ user_id }) => !signedUpIds.has(user_id))
@@ -57,6 +67,9 @@ export default async function ShiftDetailsPage({ params, searchParams }: {
         </div>
         <p className="mt-3 text-slate-700">{time.formatRange(shift.starts_at, shift.ends_at)} ({timeZone})</p>
         <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
+        {!coordinator && signups.length > 0 && upcoming && !archived && shift.state !== "closed" && (
+          <div className="mt-3"><ShiftCalendarLink shiftId={shift.id} /></div>
+        )}
       </header>
       <ShiftActions
         shiftId={shift.id}
@@ -64,10 +77,11 @@ export default async function ShiftDetailsPage({ params, searchParams }: {
         coordinator={coordinator}
         archived={archived}
         endsAt={shift.ends_at.getTime()}
-        renderedAt={now().getTime()}
+        renderedAt={reference.getTime()}
         closingTime={`${time.format(shift.ends_at)} (${timeZone})`}
         candidates={candidates}
         signups={signupRows}
+        waitlist={waitlist}
       />
       <ShiftTimeline events={events} timeZone={timeZone}>
         {coordinator && <ShiftNoteForm shiftId={shift.id} />}

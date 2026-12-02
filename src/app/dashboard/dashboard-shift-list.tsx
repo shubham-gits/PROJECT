@@ -1,8 +1,10 @@
 import { ArrowRight, ArrowUpRight, BellRing, CalendarDays } from "lucide-react";
 import Link from "next/link";
 
+import { ShiftCalendarLink } from "@/components/shift-calendar-link";
 import { ShiftStatus } from "@/components/shift-status";
 import type { DashboardShift } from "@/server/dashboard";
+import type { WaitlistedShift } from "@/server/waitlist";
 
 type Props = {
   title: string;
@@ -14,12 +16,39 @@ type Props = {
   link?: { label: string; href: string };
 };
 
-function ShiftSchedule({ shift, time }: { shift: DashboardShift; time: Intl.DateTimeFormat }) {
+function ShiftSchedule({ shift, time }: { shift: Pick<DashboardShift, "starts_at" | "ends_at">; time: Intl.DateTimeFormat }) {
   return (
     <p className="mt-2 flex items-start gap-2 text-sm text-slate-600">
       <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       {time.formatRange(shift.starts_at, shift.ends_at)}
     </p>
+  );
+}
+
+export function DashboardWaitlist({ entries, timeZone }: { entries: WaitlistedShift[]; timeZone: string }) {
+  const time = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone });
+  return (
+    <section aria-labelledby="waitlist-title" className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+      <h2 id="waitlist-title" className="text-xl font-semibold tracking-tight">Your waitlists</h2>
+      <ul className="mt-2 divide-y divide-slate-200">
+        {entries.map(shift => (
+          <li key={shift.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+            <div className="min-w-0">
+              <Link href={`/shifts/${shift.id}`} className="control-focus rounded-sm font-semibold wrap-anywhere text-emerald-900 underline underline-offset-4">
+                {shift.location}
+              </Link>
+              <p className="mt-1 text-sm wrap-anywhere text-slate-600">{shift.program_name}</p>
+              <ShiftSchedule shift={shift} time={time} />
+            </div>
+            {shift.offered ? (
+              <Link href={`/shifts/${shift.id}`} aria-label={`Claim spot at ${shift.location}`} className="action-primary">Claim spot</Link>
+            ) : (
+              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">Waiting</span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -39,6 +68,7 @@ export function NextShift({ shift, timeZone }: { shift?: DashboardShift; timeZon
             {shift.location}<ArrowUpRight aria-hidden="true" className="mt-1.5 size-4 shrink-0" />
           </Link>
           <ShiftSchedule shift={shift} time={time} />
+          <div className="mt-3"><ShiftCalendarLink shiftId={shift.id} /></div>
         </>
       ) : <p className="mt-2 text-sm text-slate-600">You have no upcoming shifts booked.</p>}
     </section>

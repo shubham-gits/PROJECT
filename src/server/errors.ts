@@ -20,6 +20,8 @@ const errorCatalog = {
     message: "This program already has a shift at that start time. Choose a different date or start time.",
   },
   SHIFT_FULL: { status: 409, message: "This shift is full." },
+  WAITLIST_UNAVAILABLE: { status: 409, message: "The waitlist is only available before the shift starts." },
+  WAITLIST_PRIORITY: { status: 409, message: "The remaining spots are reserved for volunteers on the waitlist." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
   OVERLAP: {
     status: 409,

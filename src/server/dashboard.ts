@@ -56,12 +56,18 @@ export async function getVolunteerDashboardShifts(actor: Account) {
       JOIN public.shift_status AS shifts ON shifts.program_id = programs.id
       LEFT JOIN public.signups AS own_signup ON own_signup.shift_id = shifts.id
         AND own_signup.volunteer_id = members.user_id AND own_signup.status = 'active'
-      WHERE members.user_id = ${actor.id} AND shifts.starts_at >= ${now()} AND shifts.state <> 'closed'
+      WHERE members.user_id = ${actor.id} AND shifts.starts_at > ${now()} AND shifts.state <> 'closed'
         AND (own_signup.id IS NOT NULL OR (shifts.state IN ('open', 'partial') AND NOT EXISTS (
           SELECT 1 FROM public.signups AS conflict
           WHERE conflict.volunteer_id = members.user_id AND conflict.status = 'active'
             AND conflict.during && tstzrange(shifts.starts_at, shifts.ends_at, '[)')
-        )))
+        ) AND NOT EXISTS (
+          SELECT 1 FROM public.shift_waitlist
+          WHERE shift_id = shifts.id AND volunteer_id = members.user_id
+        ) AND (
+          SELECT count(*) FROM public.shift_waitlist_priority
+          WHERE shift_id = shifts.id AND position <= shifts.required_headcount - shifts.signup_count
+        ) < shifts.required_headcount - shifts.signup_count))
     ), ranked AS (
       SELECT eligible.*, row_number() OVER (PARTITION BY joined ORDER BY starts_at, id) AS position
       FROM eligible

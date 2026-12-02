@@ -9,16 +9,20 @@ import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vite
 import { POST as postAlertDismissal } from "@/app/api/alerts/[shiftId]/dismiss/route";
 import { GET as getAlerts } from "@/app/api/alerts/route";
 import { GET as getDashboard } from "@/app/api/dashboard/route";
+import { GET as getShiftCalendar } from "@/app/api/shifts/[shiftId]/calendar/route";
+import { DELETE as deleteWaitlist, POST as postWaitlist } from "@/app/api/shifts/[shiftId]/waitlist/route";
 import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
 import { getDashboardActivity, getVolunteerDashboardShifts } from "@/server/dashboard";
 import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
+import { removeMember } from "@/server/memberships";
 import { setProgramArchived } from "@/server/programs";
 import { generateSchedule } from "@/server/recurring-schedule";
 import { discoverShifts } from "@/server/shift-discovery";
 import { addShiftNote, closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
 import { cancelSignup, createSignup } from "@/server/signups";
+import { getVolunteerWaitlist, joinWaitlist } from "@/server/waitlist";
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const run = promisify(execFile);
@@ -944,7 +948,120 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     await expect(getVolunteerDashboardShifts(coordinator)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  test("keeps row-level security enabled on project tables and applies it through the shift view", async () => {
+  test("downloads an upcoming volunteer booking as a scoped, escaped calendar event", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2037-04-01T00:00:00Z") });
+    const owner = await addVolunteer("calendar-booked");
+    const other = await addVolunteer("calendar-unbooked");
+    const shift = await addEmptyShift("Calendar Garden", new Date("2037-04-02T03:30:00Z"));
+    await addProgramMembers(shift.program_id, owner, other);
+    const location = "Café, north; side\\door\n" + "🍀".repeat(30);
+    const sql = getDb();
+    await sql`UPDATE public.shifts SET location = ${location} WHERE id = ${shift.id}`;
+    const signup = await createSignup(owner, shift.id);
+    const path = `/api/shifts/${shift.id}/calendar`;
+    const params = { params: Promise.resolve({ shiftId: shift.id }) };
+    expect((await getShiftCalendar(await sessionRequest(path), params)).status).toBe(401);
+    expect((await getShiftCalendar(await sessionRequest(path, coordinator), params)).status).toBe(403);
+    expect((await getShiftCalendar(await sessionRequest(path, other), params)).status).toBe(404);
+
+    const response = await getShiftCalendar(await sessionRequest(path, owner), params);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/calendar; charset=utf-8");
+    expect(response.headers.get("content-disposition")).toContain("volunteer-shift.ics");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const text = await response.text();
+    expect(text.split("\r\n").every(line => Buffer.byteLength(line) <= 75)).toBe(true);
+    const lines = text.replaceAll("\r\n ", "").split("\r\n");
+    expect(lines).toEqual(expect.arrayContaining([
+      `UID:${shift.id}@volunteer-scheduling.invalid`,
+      "DTSTART:20370402T033000Z",
+      "DTEND:20370402T043000Z",
+      "SUMMARY:Calendar Garden",
+      "LOCATION:Café\\, north\\; side\\\\door\\n" + "🍀".repeat(30),
+    ]));
+
+    await setProgramArchived(coordinator, shift.program_id, true);
+    expect((await getShiftCalendar(await sessionRequest(path, owner), params)).status).toBe(404);
+    await setProgramArchived(coordinator, shift.program_id, false);
+    await cancelSignup(owner, signup.id);
+    expect((await getShiftCalendar(await sessionRequest(path, owner), params)).status).toBe(404);
+  });
+
+  test("reserves an opening for the first eligible waitlist entry and lets the next person claim after a leave", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2038-05-01T09:00:00Z") });
+    const shift = await addEmptyShift("Waitlist queue", new Date("2038-05-02T09:00:00Z"));
+    const booked = await addVolunteer("waitlist-booked");
+    const first = await addVolunteer("waitlist-first");
+    const second = await addVolunteer("waitlist-second");
+    const walkIn = await addVolunteer("waitlist-walk-in");
+    await addProgramMembers(shift.program_id, booked, first, second, walkIn);
+    await expect(joinWaitlist(first, shift.id)).rejects.toMatchObject({ code: "WAITLIST_UNAVAILABLE" });
+    const signup = await createSignup(booked, shift.id);
+    const path = `/api/shifts/${shift.id}/waitlist`;
+    const params = { params: Promise.resolve({ shiftId: shift.id }) };
+    const options = { method: "POST", headers: { Origin: alertOrigin } };
+    expect((await postWaitlist(await sessionRequest(path, undefined, options), params)).status).toBe(401);
+    expect((await postWaitlist(await sessionRequest(path, coordinator, options), params)).status).toBe(403);
+    expect((await postWaitlist(await sessionRequest(path, volunteer, options), params)).status).toBe(403);
+    expect((await postWaitlist(await sessionRequest(path, first, options), params)).status).toBe(204);
+    await joinWaitlist(second, shift.id);
+    await joinWaitlist(first, shift.id);
+    await expect(joinWaitlist(booked, shift.id)).rejects.toMatchObject({ code: "ALREADY_SIGNED_UP" });
+    expect(await getVolunteerWaitlist(first)).toMatchObject([{ id: shift.id, offered: false }]);
+
+    await cancelSignup(booked, signup.id);
+    expect(await getVolunteerWaitlist(first)).toMatchObject([{ id: shift.id, offered: true }]);
+    expect(await getVolunteerWaitlist(second)).toMatchObject([{ id: shift.id, offered: false }]);
+    expect((await getVolunteerDashboardShifts(walkIn)).available).toEqual([]);
+    await expect(createSignup(walkIn, shift.id)).rejects.toMatchObject({ code: "WAITLIST_PRIORITY" });
+    await expect(createSignup(second, shift.id, { claimWaitlist: true })).rejects.toMatchObject({ code: "WAITLIST_PRIORITY" });
+
+    const leave = () => sessionRequest(path, first, { method: "DELETE", headers: { Origin: alertOrigin } });
+    expect((await deleteWaitlist(await leave(), params)).status).toBe(204);
+    expect((await deleteWaitlist(await leave(), params)).status).toBe(204);
+    await expect(getVolunteerWaitlist(first)).resolves.toEqual([]);
+    expect(await getVolunteerWaitlist(second)).toMatchObject([{ id: shift.id, offered: true }]);
+    await expect(createSignup(second, shift.id, { claimWaitlist: true })).resolves.toMatchObject({ volunteer_id: second.id });
+    await expect(getVolunteerWaitlist(second)).resolves.toEqual([]);
+    expect((await getShiftDetails(second, shift.id)).shift.state).toBe("filled");
+  });
+
+  test("skips overlapping waitlist volunteers, clears removed members and preserves coordinator assignment", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2038-06-01T09:00:00Z") });
+    const start = new Date("2038-06-02T09:00:00Z");
+    const shift = await addEmptyShift("Waitlist coverage", start);
+    const overlap = await addEmptyShift("Waitlist conflict in another program", start);
+    const booked = await addVolunteer("Waitlist coverage booked");
+    const conflicting = await addVolunteer("Waitlist coverage conflicting");
+    const removed = await addVolunteer("Waitlist coverage removed");
+    const eligible = await addVolunteer("Waitlist coverage eligible");
+    const replacement = await addVolunteer("Waitlist coverage replacement");
+    await addProgramMembers(shift.program_id, booked, conflicting, removed, eligible, replacement);
+    await addProgramMembers(overlap.program_id, conflicting);
+    const original = await createSignup(booked, shift.id);
+    await joinWaitlist(conflicting, shift.id);
+    await joinWaitlist(removed, shift.id);
+    await joinWaitlist(eligible, shift.id);
+    await createSignup(conflicting, overlap.id);
+    await removeMember(coordinator, shift.program_id, { userId: removed.id });
+    await addProgramMembers(shift.program_id, removed);
+    await cancelSignup(booked, original.id);
+    expect(await getVolunteerWaitlist(conflicting)).toMatchObject([{ id: shift.id, offered: false }]);
+    await expect(getVolunteerWaitlist(removed)).resolves.toEqual([]);
+    expect(await getVolunteerWaitlist(eligible)).toMatchObject([{ id: shift.id, offered: true }]);
+    await setProgramArchived(coordinator, shift.program_id, true);
+    await expect(getVolunteerWaitlist(eligible)).resolves.toEqual([]);
+    await expect(createSignup(eligible, shift.id, { claimWaitlist: true })).rejects.toMatchObject({ code: "PROGRAM_ARCHIVED" });
+    await setProgramArchived(coordinator, shift.program_id, false);
+    const manual = await createSignup(coordinator, shift.id, { volunteerId: replacement.id });
+    await expect(createSignup(eligible, shift.id, { claimWaitlist: true })).rejects.toMatchObject({ code: "SHIFT_FULL" });
+    await cancelSignup(coordinator, manual.id);
+    vi.setSystemTime(start);
+    await expect(getVolunteerWaitlist(eligible)).resolves.toEqual([]);
+    await expect(createSignup(eligible, shift.id, { claimWaitlist: true })).rejects.toMatchObject({ code: "WAITLIST_UNAVAILABLE" });
+  });
+
+  test("keeps row-level security enabled on project tables and applies it through the shift views", async () => {
     const sql = getDb();
     const tables = await sql<{ name: string; rls: boolean }[]>`
       SELECT tables.relname AS name, tables.relrowsecurity AS rls
@@ -955,17 +1072,17 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     `;
     const projectTables = [
       "alert_dismissals", "login_attempts", "program_members", "programs", "schema_migrations",
-      "shift_events", "shifts", "signups", "users",
+      "shift_events", "shift_waitlist", "shifts", "signups", "users",
     ];
     expect(tables.map(({ name }) => name)).toEqual(expect.arrayContaining(projectTables));
     expect(tables.filter(({ rls }) => !rls)).toEqual([]);
     expect(await sql`SELECT tablename, policyname FROM pg_catalog.pg_policies WHERE schemaname = 'public'`).toEqual([]);
 
-    const [view] = await sql<{ security_invoker: boolean }[]>`
+    const views = await sql<{ security_invoker: boolean }[]>`
       SELECT coalesce('security_invoker=true' = ANY(reloptions), false) AS security_invoker
       FROM pg_catalog.pg_class
-      WHERE oid = 'public.shift_status'::regclass
+      WHERE oid IN ('public.shift_status'::regclass, 'public.shift_waitlist_priority'::regclass)
     `;
-    expect(view.security_invoker).toBe(true);
+    expect(views).toEqual([{ security_invoker: true }, { security_invoker: true }]);
   });
 });

@@ -5,9 +5,13 @@ import { AlertDialog } from "radix-ui";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
 
 import type { ShiftState } from "@/server/shifts";
+import type { WaitlistAvailability } from "@/server/waitlist";
 
 type Person = { id: string; name: string };
-type Change = { kind: "signup"; volunteerId?: string } | { kind: "cancel"; signupId: string } | { kind: "close" };
+type Change =
+  | { kind: "signup"; volunteerId?: string; claimWaitlist?: true }
+  | { kind: "cancel"; signupId: string }
+  | { kind: "close" | "joinWaitlist" | "leaveWaitlist" };
 type Props = {
   shiftId: string;
   state: ShiftState;
@@ -18,11 +22,19 @@ type Props = {
   closingTime: string;
   candidates: Person[];
   signups: Person[];
+  waitlist?: WaitlistAvailability;
 };
 
-const notices = { signup: "Signup saved.", cancel: "Signup cancelled.", close: "Shift closed." };
+const notices = {
+  signup: "Signup saved.",
+  cancel: "Signup cancelled.",
+  close: "Shift closed.",
+  joinWaitlist: "You joined the waitlist.",
+  leaveWaitlist: "You left the waitlist.",
+};
+const shiftEndpoints = { signup: "signups", close: "close", joinWaitlist: "waitlist", leaveWaitlist: "waitlist" };
 
-export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, renderedAt, closingTime, candidates, signups }: Props) {
+export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, renderedAt, closingTime, candidates, signups, waitlist }: Props) {
   const router = useRouter();
   const [notice, setNotice] = useState("");
   const [error, setError] = useState<{ change: Change; message: string }>();
@@ -39,9 +51,11 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
   const unavailableReason = closed ? "Signups are locked for this shift."
     : archived ? "This program is archived. New signups are unavailable."
     : state === "filled" && !ownSignup ? "All spots are taken."
+    : waitlist && !waitlist.publicSpace && !waitlist.offered ? "Open spots are reserved for the waitlist."
     : coordinator && candidates.length === 0 ? "No program members are available to sign up."
     : undefined;
-  const canSignUp = !unavailableReason && !ownSignup;
+  const canSignUp = !unavailableReason && !ownSignup && (!waitlist?.queued || waitlist.offered);
+  const canJoinWaitlist = waitlist && !waitlist.queued && !waitlist.publicSpace;
   const errorMessage = error && <p role="alert" className="feedback-error">{error.message}</p>;
   const cancellationErrorId = error?.change.kind === "cancel" ? error.change.signupId : undefined;
 
@@ -73,12 +87,12 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
     try {
       const endpoint = change.kind === "cancel"
         ? `/api/signups/${change.signupId}`
-        : `/api/shifts/${shiftId}/${change.kind === "signup" ? "signups" : "close"}`;
-      const body = change.kind === "signup" && change.volunteerId
-        ? { volunteerId: change.volunteerId }
+        : `/api/shifts/${shiftId}/${shiftEndpoints[change.kind]}`;
+      const body = change.kind === "signup" && (change.volunteerId || change.claimWaitlist)
+        ? { volunteerId: change.volunteerId, claimWaitlist: change.claimWaitlist }
         : undefined;
       const response = await fetch(endpoint, {
-        method: change.kind === "cancel" ? "DELETE" : "POST",
+        method: change.kind === "cancel" || change.kind === "leaveWaitlist" ? "DELETE" : "POST",
         ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
       });
       if (!response.ok) {
@@ -105,7 +119,11 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
   function signUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const chosen = new FormData(event.currentTarget).get("volunteerId");
-    void save({ kind: "signup", volunteerId: typeof chosen === "string" ? chosen : undefined });
+    void save({
+      kind: "signup",
+      volunteerId: typeof chosen === "string" ? chosen : undefined,
+      claimWaitlist: waitlist?.offered ? true : undefined,
+    });
   }
 
   return (
@@ -120,6 +138,10 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
           </h2>
           {ownSignup && <p className="text-sm font-medium text-slate-800">You’re signed up.</p>}
           {unavailableReason && <p className="text-sm text-slate-600">{unavailableReason}</p>}
+          {waitlist?.offered && <p className="text-sm font-semibold text-emerald-900">A spot is available for you.</p>}
+          {waitlist?.queued && !waitlist.offered && (
+            <p className="text-sm font-medium text-slate-700">You’re on the waitlist. Check your dashboard for an opening.</p>
+          )}
           {canSignUp && (
             <form onSubmit={signUp} className="space-y-3">
               {coordinator && (
@@ -139,9 +161,19 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
                 </div>
               )}
               <button type="submit" disabled={busy} className="action-primary w-full sm:w-auto">
-                {pending === "signup" ? "Signing up…" : coordinator ? "Sign up volunteer" : "Sign up"}
+                {pending === "signup" ? "Signing up…" : coordinator ? "Sign up volunteer" : waitlist?.offered ? "Claim spot" : "Sign up"}
               </button>
             </form>
+          )}
+          {canJoinWaitlist && (
+            <button type="button" disabled={busy} onClick={() => void save({ kind: "joinWaitlist" })} className="action-primary">
+              {pending === "joinWaitlist" ? "Joining…" : "Join waitlist"}
+            </button>
+          )}
+          {waitlist?.queued && (
+            <button type="button" disabled={busy} onClick={() => void save({ kind: "leaveWaitlist" })} className="action-secondary">
+              {pending === "leaveWaitlist" ? "Leaving…" : "Leave waitlist"}
+            </button>
           )}
           {ownSignup && !closed && (
             <button type="button" disabled={busy} onClick={() => void save({ kind: "cancel", signupId: ownSignup.id })} className="action-secondary">

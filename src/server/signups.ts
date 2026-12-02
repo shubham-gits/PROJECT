@@ -7,6 +7,7 @@ import { tx } from "./db.ts";
 import { DomainError } from "./errors.ts";
 import { lockShift, readShiftState, recordShiftStateChange, requireShiftId, resetUnderstaffedDismissal } from "./shifts.ts";
 import { validateInput } from "./validation.ts";
+import { readWaitlistAvailability } from "./waitlist.ts";
 
 type Signup = {
   id: string;
@@ -17,13 +18,17 @@ type Signup = {
   created_at: Date;
 };
 
-const signupInput = z.strictObject({ volunteerId: z.uuid("Select a volunteer.").optional() });
+const signupInput = z.strictObject({
+  volunteerId: z.uuid("Select a volunteer.").optional(),
+  claimWaitlist: z.literal(true).optional(),
+});
 const cancelInput = z.strictObject({}).optional();
 const signupIdInput = z.uuid();
 
 export async function createSignup(actor: Account, id: string, input: unknown = {}): Promise<Signup> {
   const shiftId = requireShiftId(id);
-  const { volunteerId: requestedVolunteer } = validateInput(signupInput, input);
+  const { volunteerId: requestedVolunteer, claimWaitlist } = validateInput(signupInput, input);
+  if (claimWaitlist && actor.role !== "volunteer") throw new DomainError("FORBIDDEN");
   if (actor.role === "volunteer" && requestedVolunteer && requestedVolunteer.toLowerCase() !== actor.id) {
     throw new DomainError("FORBIDDEN", "Volunteers can only sign themselves up.");
   }
@@ -68,11 +73,21 @@ export async function createSignup(actor: Account, id: string, input: unknown = 
       }
 
       const createdAt = now();
+      if (claimWaitlist && shift.starts_at <= createdAt) throw new DomainError("WAITLIST_UNAVAILABLE");
+      if (actor.role === "volunteer" && shift.starts_at > createdAt) {
+        const availability = await readWaitlistAvailability(sql, shiftId, volunteerId, shift.required_headcount - before.count);
+        if (claimWaitlist && !availability.offered) {
+          throw new DomainError("WAITLIST_PRIORITY", "Your waitlist offer is no longer available. Check the current openings.");
+        }
+        if (!availability.publicSpace && !availability.offered) throw new DomainError("WAITLIST_PRIORITY");
+      }
+
       const [signup] = await sql<Signup[]>`
         INSERT INTO public.signups (shift_id, volunteer_id, created_by, created_at)
         VALUES (${shiftId}, ${volunteerId}, ${actor.id}, ${createdAt})
         RETURNING id, shift_id, volunteer_id, status, created_by, created_at
       `;
+      await sql`DELETE FROM public.shift_waitlist WHERE shift_id = ${shiftId} AND volunteer_id = ${volunteerId}`;
       await sql`
         INSERT INTO public.shift_events (shift_id, type, actor_id, volunteer_id, signup_id, created_at)
         VALUES (${shiftId}, 'signup', ${actor.id}, ${volunteerId}, ${signup.id}, ${createdAt})
