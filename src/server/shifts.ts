@@ -220,8 +220,11 @@ export async function createShift(actor: Account, id: string, input: unknown): P
 export async function lockProgramForShiftCreation(sql: postgres.TransactionSql, programId: string) {
   await sql`SET LOCAL lock_timeout = '5s'`;
   await sql`SET LOCAL statement_timeout = '8s'`;
-  const [program] = await sql`SELECT id FROM public.programs WHERE id = ${programId} FOR KEY SHARE`;
+  const [program] = await sql<{ archived_at: Date | null }[]>`
+    SELECT archived_at FROM public.programs WHERE id = ${programId} FOR SHARE
+  `;
   if (!program) throw new DomainError("NOT_FOUND");
+  if (program.archived_at) throw new DomainError("PROGRAM_ARCHIVED", "Restore the program before scheduling new shifts.");
 }
 
 export async function insertShifts(

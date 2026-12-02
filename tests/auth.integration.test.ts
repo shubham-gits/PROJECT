@@ -128,6 +128,33 @@ describe.skipIf(!testDatabaseUrl)("Authentication with PostgreSQL", () => {
     expect(await unknownEmail.json()).toEqual(expected);
   }, 20_000);
 
+  test("accepts native sign-in, preserves the destination, and shares the session and failure rules", async () => {
+    const address = email("native");
+    const user = await registerVolunteer({ email: address, name: "Volunteer", password });
+    const destination = "/shifts?q=Food+Pantry&page=2";
+    const query = new URLSearchParams({ returnTo: destination });
+    const form = (supplied: string, requestOrigin = origin) => new Request(`${origin}/api/auth/login?${query}`, {
+      method: "POST",
+      headers: { Origin: requestOrigin },
+      body: new URLSearchParams({ email: address, password: supplied }),
+    });
+
+    expect((await signIn(form(password, "https://other.example.invalid"))).status).toBe(403);
+    const denied = await signIn(form("wrong"));
+    const complaint = new URL(denied.headers.get("Location") ?? "", origin);
+    expect(denied.status).toBe(303);
+    expect(denied.headers.has("Set-Cookie")).toBe(false);
+    expect(complaint.pathname).toBe("/login");
+    expect(complaint.searchParams.get("error")).toBe("INVALID_CREDENTIALS");
+    expect(complaint.searchParams.get("returnTo")).toBe(destination);
+    expect(complaint.searchParams.has("email")).toBe(false);
+
+    const authenticated = await signIn(form(password));
+    expect(authenticated.status).toBe(303);
+    expect(authenticated.headers.get("Location")).toBe(destination);
+    expect(await (await getMe(meRequest(cookieFrom(authenticated)))).json()).toEqual({ user });
+  });
+
   test("limits five failures across email casing and resets after fifteen minutes", async () => {
     const address = email("limit");
     await registerVolunteer({ email: address, name: "Volunteer", password });

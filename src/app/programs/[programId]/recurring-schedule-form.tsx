@@ -70,8 +70,10 @@ export function RecurringScheduleForm({ programId, timeZone }: { programId: stri
   }
 
   return (
-    <section aria-labelledby={`${formId}-title`} className="rounded-2xl border border-slate-200 p-5 sm:p-6">
-      <h3 id={`${formId}-title`} className="text-xl font-semibold tracking-tight">Recurring schedule</h3>
+    <section aria-labelledby="recurring-schedule-title" className="rounded-2xl border border-slate-200 p-5 sm:p-6">
+      <h3 id="recurring-schedule-title" tabIndex={-1} className="control-focus scroll-mt-4 rounded-sm text-xl font-semibold tracking-tight">
+        Recurring schedule
+      </h3>
       <p className="mt-1 text-sm text-slate-600">
         Create weekly shifts in {timeZone}. The date range includes both dates and can span up to 366 days.
       </p>

@@ -3,6 +3,7 @@
 import { LogOut } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
+import { loginHref, pagePath } from "@/lib/login-destination";
 import type { Role } from "@/server/auth/access";
 
 type Action = "login" | "register" | "logout";
@@ -10,8 +11,8 @@ type Field = "name" | "email" | "password";
 type Failure = { message: string; fields?: Partial<Record<Field, string[]>> };
 type Result = { user?: { role: Role }; error?: Failure };
 
-function useAccountAction(action: Action) {
-  const [error, setError] = useState<Failure>();
+function useAccountAction(action: Action, destination?: string, initialError?: string) {
+  const [error, setError] = useState<Failure | undefined>(initialError ? { message: initialError } : undefined);
   const [busy, setBusy] = useState(false);
 
   async function submit(input?: Record<string, FormDataEntryValue>) {
@@ -28,7 +29,7 @@ function useAccountAction(action: Action) {
       const result: Result | null = await response.json().catch(() => null);
       if (response.ok) {
         if (action === "register") {
-          window.location.replace("/login?registered=true");
+          window.location.replace(loginHref(destination, { registered: "true" }));
           return;
         }
         if (action === "logout") {
@@ -37,7 +38,7 @@ function useAccountAction(action: Action) {
         }
         const role = result?.user?.role;
         if (role === "volunteer" || role === "coordinator") {
-          window.location.replace("/dashboard");
+          window.location.replace(destination ?? "/dashboard");
           return;
         }
       }
@@ -51,10 +52,10 @@ function useAccountAction(action: Action) {
   return { submit, error, busy };
 }
 
-const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-950 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 aria-invalid:border-red-600";
-
-export function AccountForm({ mode }: { mode: "login" | "register" }) {
-  const { submit, error, busy } = useAccountAction(mode);
+export function AccountForm({ mode, destination, initialError }: {
+  mode: "login" | "register"; destination?: string; initialError?: string;
+}) {
+  const { submit, error, busy } = useAccountAction(mode, destination, initialError);
   const register = mode === "register";
   const fields = [
     ...(register ? [{ name: "name" as const, label: "Full name", type: "text", autoComplete: "name", maxLength: 100 }] : []),
@@ -69,7 +70,7 @@ export function AccountForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <form action={`/api/auth/${mode}`} method="post" onSubmit={handleSubmit} className="mt-7 space-y-5">
+    <form action={pagePath(`/api/auth/${mode}`, { returnTo: destination })} method="post" onSubmit={handleSubmit} className="mt-7 space-y-5">
       {fields.map(({ name, label, ...input }) => {
         const id = `account-${name}`;
         const message = error?.fields?.[name]?.[0];
@@ -84,7 +85,7 @@ export function AccountForm({ mode }: { mode: "login" | "register" }) {
               aria-invalid={Boolean(message)}
               aria-describedby={message || help ? `${id}-help` : undefined}
               required
-              className={inputClass}
+              className="form-control aria-invalid:border-red-600"
             />
             {(message || help) && (
               <p id={`${id}-help`} className={`text-sm ${message ? "text-red-700" : "text-slate-600"}`}>
@@ -94,11 +95,12 @@ export function AccountForm({ mode }: { mode: "login" | "register" }) {
           </div>
         );
       })}
-      {error && <p role="alert" className="text-sm font-medium text-red-700">{error.message}</p>}
+      {error && <p role="alert" className="feedback-error">{error.message}</p>}
+      <p role="status" className="sr-only">{busy && (register ? "Creating account…" : "Signing in…")}</p>
       <button
         type="submit"
         disabled={busy}
-        className="min-h-11 w-full rounded-lg bg-emerald-800 px-4 py-2.5 text-base font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-60"
+        className="action-primary w-full"
       >
         {register ? (busy ? "Creating account…" : "Create account") : (busy ? "Signing in…" : "Sign in")}
       </button>

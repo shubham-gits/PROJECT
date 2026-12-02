@@ -18,10 +18,9 @@ const actions = {
   restore: { label: "Restore", title: "Restore program", submit: "Restore program", notice: "Program restored.", icon: ArchiveRestore },
 };
 
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
-const primary = `${focus} inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-60`;
-const secondary = `${focus} inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-60`;
-const inputClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/20 aria-invalid:border-red-600";
+const primary = "action-primary gap-2";
+const secondary = "action-secondary gap-2";
+const inputClass = "form-control aria-invalid:border-red-600";
 
 export function ProgramAction(props: ProgramActionProps) {
   const { kind, onSaved } = props;
@@ -30,9 +29,9 @@ export function ProgramAction(props: ProgramActionProps) {
   const ActionIcon = action.icon;
   const editsDetails = kind === "create" || kind === "edit";
   const description = kind === "archive"
-    ? `Hide ${program?.name} from active lists. Its shifts and memberships will stay attached.`
+    ? `Archive ${program?.name} to hide it from active lists and pause new shifts and signups. Existing shifts and memberships are preserved.`
     : kind === "restore"
-      ? `Return ${program?.name} to active program lists.`
+      ? `Return ${program?.name} to active lists and allow scheduling and eligible signups again.`
       : "Members can see the program name and description.";
 
   const [open, setOpen] = useState(false);
@@ -91,7 +90,7 @@ export function ProgramAction(props: ProgramActionProps) {
         <Dialog.Overlay className="fixed inset-0 z-40 bg-slate-950/45" />
         <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 text-slate-950 shadow-xl sm:p-8">
           <Dialog.Title className="text-2xl font-semibold tracking-tight">{action.title}</Dialog.Title>
-          <Dialog.Description className="mt-2 text-base leading-relaxed text-slate-600">{description}</Dialog.Description>
+          <Dialog.Description className="mt-2 text-base leading-relaxed wrap-break-word text-slate-600">{description}</Dialog.Description>
           <form method="post" onSubmit={submit} className="mt-6 space-y-5">
             {editsDetails && (
               <>

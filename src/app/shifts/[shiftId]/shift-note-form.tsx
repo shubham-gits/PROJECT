@@ -51,17 +51,17 @@ export function ShiftNoteForm({ shiftId }: { shiftId: string }) {
         maxLength={2000}
         disabled={busy}
         aria-describedby={error ? "shift-note-error" : undefined}
-        className="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-emerald-800 focus:outline-2 focus:outline-offset-1 focus:outline-emerald-800"
+        className="form-control mt-2"
       />
-      {error && <p role="alert" id="shift-note-error" className="mt-2 text-sm text-red-800">{error}</p>}
+      {error && <p role="alert" id="shift-note-error" className="feedback-error mt-2">{error}</p>}
       <button
         type="submit"
         disabled={busy}
-        className="mt-3 min-h-10 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:opacity-60"
+        className="action-primary mt-3"
       >
         {busy ? "Adding note…" : "Add note"}
       </button>
-      <p role="status" className="mt-2 text-sm font-medium text-emerald-900 empty:mt-0">{notice}</p>
+      <p role="status" className="feedback-success mt-2 empty:sr-only">{notice}</p>
     </form>
   );
 }

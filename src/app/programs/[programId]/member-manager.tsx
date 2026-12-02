@@ -75,12 +75,15 @@ export function MemberManager({ programId, members }: { programId: string; membe
     <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="members-title">
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4 sm:px-6">
-          <h2 id="members-title" className="text-2xl font-semibold tracking-tight">Members</h2>
+          <h2 id="members-title" tabIndex={-1} className="control-focus scroll-mt-4 rounded-sm text-2xl font-semibold tracking-tight">
+            Members
+          </h2>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-slate-600">{memberCount}</span>
-            <a href={`/api/programs/${programId}/roster.csv`} download className={secondary}>
+            <a href={`/api/programs/${programId}/roster.csv`} download className="action-secondary">
               Download roster CSV
             </a>
+            <a href="#add-member-title" className="action-primary">Add volunteer</a>
           </div>
         </div>
         {members.length > 0 ? (
@@ -106,7 +109,9 @@ export function MemberManager({ programId, members }: { programId: string; membe
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="add-member-title">
-        <h2 id="add-member-title" className="text-xl font-semibold tracking-tight">Add a volunteer</h2>
+        <h2 id="add-member-title" tabIndex={-1} className="control-focus scroll-mt-4 rounded-sm text-xl font-semibold tracking-tight">
+          Add a volunteer
+        </h2>
         <p className="mt-2 text-base leading-relaxed text-slate-600">Use the email they registered with.</p>
         <form method="post" onSubmit={add} className="mt-5 space-y-3">
           <label htmlFor="member-email" className="block text-sm font-medium text-slate-800">Volunteer email</label>

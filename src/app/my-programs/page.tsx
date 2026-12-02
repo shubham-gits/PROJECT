@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { loginHref, pagePath } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { listPrograms } from "@/server/programs";
 
@@ -16,8 +17,9 @@ export default async function MyProgramsPage({
 }: {
   searchParams: Promise<{ includeArchived?: string | string[] }>;
 }) {
+  const filters = await searchParams;
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginHref(pagePath(path, filters)));
 
   if (user.role === "coordinator") {
     return (
@@ -27,12 +29,13 @@ export default async function MyProgramsPage({
           <p className="mt-3 text-base leading-relaxed text-slate-600">
             Sign in with a volunteer account to view its programs.
           </p>
+          <Link href="/programs" className="action-secondary mt-4">Manage programs</Link>
         </section>
       </main>
     );
   }
 
-  const showArchived = (await searchParams).includeArchived === "true";
+  const showArchived = filters.includeArchived === "true";
   const programs = await listPrograms(user, showArchived ? { includeArchived: "true" } : {});
   const programCount = `${programs.length} ${showArchived ? "" : "active "}${programs.length === 1 ? "program" : "programs"}`;
 
@@ -46,7 +49,7 @@ export default async function MyProgramsPage({
         <Link
           href={showArchived ? path : `${path}?includeArchived=true`}
           prefetch={false}
-          className={`${focus} inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-100`}
+          className="action-secondary gap-2"
         >
           <Archive aria-hidden="true" className="size-4 text-emerald-800" />
           {showArchived ? "Hide archived" : "Include archived"}
@@ -83,7 +86,7 @@ export default async function MyProgramsPage({
             {showArchived ? "No programs yet" : "No active programs"}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-base leading-relaxed text-slate-600">
-            Programs appear here when a coordinator adds you to one.
+            {showArchived ? "Ask a coordinator to add you to the programs you volunteer for." : "Active programs appear here when a coordinator adds you. You can include archived programs to see past work."}
           </p>
         </section>
       )}

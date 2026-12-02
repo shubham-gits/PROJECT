@@ -1,9 +1,11 @@
-import { CalendarDays, CircleCheck, CircleDashed, UsersRound } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleDashed, Search, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { CSSProperties } from "react";
 
-import { shiftLabels } from "@/lib/shift-state";
+import { ShiftStatus } from "@/components/shift-status";
+import { loginHref } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getDashboard } from "@/server/dashboard";
 
@@ -11,17 +13,18 @@ export const metadata: Metadata = { title: "Dashboard | Volunteer Scheduling" };
 
 const panel = "min-w-0 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6";
 const stateColors = {
-  open: "bg-slate-400",
+  open: "bg-emerald-600",
   partial: "bg-amber-500",
-  filled: "bg-emerald-600",
+  filled: "bg-blue-600",
   closed: "bg-slate-700",
 };
 const states = ["open", "partial", "filled", "closed"] as const;
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginHref("/dashboard"));
 
+  const coordinator = user.role === "coordinator";
   const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = await getDashboard(user);
   const weekFrom = new Date(`${weekStart}T00:00:00Z`);
   const weekThrough = new Date(weekFrom);
@@ -40,56 +43,60 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <header>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Dashboard</h1>
-        <p className="mt-2 text-sm text-slate-600">{dateRange.formatRange(weekFrom, weekThrough)} · {timeZone}</p>
+    <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 sm:py-10">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Dashboard</h1>
+          <p className="mt-2 text-sm text-slate-600">{dateRange.formatRange(weekFrom, weekThrough)} · {timeZone}</p>
+        </div>
+        <Link href="/shifts" className="action-primary gap-2">
+          <Search aria-hidden="true" className="size-4" />
+          Find shifts
+        </Link>
       </header>
 
       <dl aria-label="Weekly totals" className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
         {metrics.map(({ label, value, Icon }) => (
-          <div key={label} className={`${panel} flex flex-col gap-3`}>
-            <dt className="flex items-start justify-between gap-1.5 text-sm font-medium text-slate-700 sm:gap-3">
-              <span>{label}</span>
-              <Icon aria-hidden="true" className="size-4 shrink-0 text-emerald-800 sm:size-5" />
-            </dt>
-            <dd className="mt-auto text-3xl font-semibold tracking-tight break-all tabular-nums sm:text-4xl">{number.format(value)}</dd>
+          <div key={label} className={`${panel} grid content-start gap-1`}>
+            <dt className="row-start-2 text-sm font-medium text-slate-700">{label}</dt>
+            <dd className="row-start-1 flex items-start justify-between gap-2">
+              <span className="min-w-0 text-3xl font-semibold tracking-tight wrap-anywhere tabular-nums sm:text-4xl">{number.format(value)}</span>
+              <Icon aria-hidden="true" className="size-5 shrink-0 text-emerald-800" />
+            </dd>
           </div>
         ))}
       </dl>
 
-      <section aria-labelledby="weekly-signups-title" className={`${panel} mt-5`}>
-        <h2 id="weekly-signups-title" className="text-xl font-semibold tracking-tight">Weekly signups</h2>
-        <p className="mt-1 text-sm text-slate-600">Eight weeks, including the current week.</p>
-        <ol role="list" aria-label="Signups by week, earliest first" className="mt-5 grid grid-cols-8 gap-1.5 sm:gap-5">
-          {weeklySignups.map(({ weekStart: start, signups }) => (
-            <li key={start} className="grid min-w-0 grid-rows-[1.25rem_7.5rem_auto] place-items-center gap-1.5 text-center sm:grid-rows-[1.25rem_10rem_auto] sm:gap-2">
-              <span className="text-xs font-semibold break-all tabular-nums text-slate-900 sm:text-sm">
-                {number.format(signups)}<span className="sr-only"> signups for week of</span>
-              </span>
-              <div aria-hidden="true" className="flex h-full w-full items-end justify-center border-b border-slate-200">
-                <div
-                  className={`w-4/5 max-w-14 rounded-t-sm ${start === weekStart ? "bg-emerald-800" : "bg-emerald-400"}`}
-                  style={{ height: `${(signups / peak) * 100}%` }}
-                />
-              </div>
-              <time dateTime={start} className={`self-start text-[11px] leading-tight sm:text-sm ${start === weekStart ? "font-semibold text-emerald-900" : "text-slate-600"}`}>
-                {shortDate.formatToParts(new Date(`${start}T00:00:00Z`)).map(({ type, value }) => (
-                  <span key={type} className={type === "month" ? "block sm:inline" : undefined}>{value}</span>
-                ))}
-              </time>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section aria-labelledby="weekly-signups-title" className={panel}>
+          <h2 id="weekly-signups-title" className="text-xl font-semibold tracking-tight">Weekly signups</h2>
+          <p className="mt-1 text-sm text-slate-600">Eight weeks, including the current week.</p>
+          <ol role="list" aria-label="Signups by week, earliest first" className="mt-5 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2.5 gap-y-3 sm:grid-cols-8 sm:gap-x-3">
+            {weeklySignups.map(({ weekStart: start, signups }) => (
+              <li key={start} className="col-span-3 grid grid-cols-subgrid items-center text-sm sm:col-span-1 sm:grid-cols-1 sm:grid-rows-[1.5rem_8rem_auto] sm:place-items-center sm:gap-2 sm:text-center">
+                <time dateTime={start} aria-current={start === weekStart ? "true" : undefined} className={`leading-tight sm:row-start-3 sm:self-start ${start === weekStart ? "font-semibold text-emerald-900" : "text-slate-600"}`}>
+                  {shortDate.format(new Date(`${start}T00:00:00Z`))}
+                </time>
+                <div aria-hidden="true" className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 sm:row-start-2 sm:h-full sm:items-end sm:justify-center sm:rounded-none sm:border-b sm:border-slate-200 sm:bg-transparent">
+                  <div
+                    className={`h-full w-(--signup-share) rounded-full sm:h-(--signup-share) sm:w-4/5 sm:max-w-12 sm:rounded-t-sm sm:rounded-b-none ${start === weekStart ? "bg-emerald-800" : "bg-emerald-500"}`}
+                    style={{ "--signup-share": `${(signups / peak) * 100}%` } as CSSProperties}
+                  />
+                </div>
+                <span className="text-right font-semibold wrap-anywhere tabular-nums text-slate-900 sm:row-start-1 sm:text-center">
+                  {number.format(signups)}<span className="sr-only"> signups</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
         <section aria-labelledby="fill-state-title" className={panel}>
           <h2 id="fill-state-title" className="text-xl font-semibold tracking-tight">Shifts by fill state</h2>
-          <dl className="mt-4 space-y-4">
+          <dl className="mt-4 space-y-3">
             {states.map((state) => (
-              <div key={state} className="relative flex items-baseline justify-between gap-3 pb-3.5 text-sm">
-                <dt className="font-medium text-slate-700">{shiftLabels[state]}</dt>
+              <div key={state} className="relative flex items-center justify-between gap-3 pb-3.5 text-sm">
+                <dt><ShiftStatus state={state} /></dt>
                 <dd className="font-semibold tabular-nums">
                   {number.format(byState[state])}
                   <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2 overflow-hidden rounded-full bg-slate-100">
@@ -100,23 +107,28 @@ export default async function DashboardPage() {
             ))}
           </dl>
         </section>
-
-        <section aria-labelledby="program-breakdown-title" className={panel}>
-          <h2 id="program-breakdown-title" className="text-xl font-semibold tracking-tight">Shifts by program</h2>
-          {byProgram.length ? (
-            <ul role="list" className="mt-2 divide-y divide-slate-200">
-              {byProgram.map(({ id, name, shifts }) => (
-                <li key={id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
-                  <Link href={`/programs/${id}`} className="min-w-0 rounded-sm font-semibold wrap-break-word text-emerald-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800">{name}</Link>
-                  <span className="shrink-0 tabular-nums text-slate-700">{number.format(shifts)} {shifts === 1 ? "shift" : "shifts"}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-slate-600">No shifts scheduled this week.</p>
-          )}
-        </section>
       </div>
+
+      <section aria-labelledby="program-breakdown-title" className={`${panel} mt-5`}>
+        <h2 id="program-breakdown-title" className="text-xl font-semibold tracking-tight">Shifts by program</h2>
+        {byProgram.length ? (
+          <ul role="list" className="mt-2 divide-y divide-slate-200">
+            {byProgram.map(({ id, name, shifts }) => (
+              <li key={id} className="flex items-baseline justify-between gap-3 py-3 text-sm">
+                <Link href={`/programs/${id}`} className="control-focus min-w-0 rounded-sm font-semibold wrap-break-word text-emerald-800 underline underline-offset-4">{name}</Link>
+                <span className="shrink-0 tabular-nums text-slate-700">{number.format(shifts)} {shifts === 1 ? "shift" : "shifts"}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="mt-3 space-y-3 text-sm text-slate-600">
+            <p>{coordinator ? "No shifts this week in active programs." : "No shifts this week in your programs."}</p>
+            <Link href={coordinator ? "/programs" : "/my-programs"} className="action-secondary">
+              {coordinator ? "Manage programs" : "View your programs"}
+            </Link>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

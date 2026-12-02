@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { ShiftStatus } from "@/components/shift-status";
 import { accountDestination } from "@/lib/account-destination";
-import { shiftLabels } from "@/lib/shift-state";
+import { loginHref } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { organizationTimeZone } from "@/server/clock";
 import { DomainError } from "@/server/errors";
@@ -23,10 +24,9 @@ export default async function ProgramDetailsPage({
 }: {
   params: Promise<{ programId: string }>;
 }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
-
   const { programId } = await params;
+  const user = await getCurrentUser();
+  if (!user) redirect(loginHref(`/programs/${encodeURIComponent(programId)}`));
   const program = await getProgram(user, programId).catch((error: unknown) => {
     if (error instanceof DomainError && error.code === "NOT_FOUND") notFound();
     throw error;
@@ -49,7 +49,7 @@ export default async function ProgramDetailsPage({
         {coordinator ? "All programs" : "My Programs"}
       </Link>
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <h1 className="text-4xl font-semibold tracking-tight wrap-break-word sm:text-5xl">{program.name}</h1>
+        <h1 className="min-w-0 text-4xl font-semibold tracking-tight wrap-break-word sm:text-5xl">{program.name}</h1>
         {program.archived_at && (
           <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-medium text-slate-700">Archived</span>
         )}
@@ -57,14 +57,30 @@ export default async function ProgramDetailsPage({
       <p className="mt-3 max-w-3xl text-base leading-relaxed wrap-break-word whitespace-pre-wrap text-slate-700">
         {program.description}
       </p>
+      {program.archived_at && (
+        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+          <p>New shifts and signups are unavailable while this program is archived.</p>
+          {coordinator && <Link href="/programs?status=archived" className="control-focus mt-2 inline-block rounded-sm font-semibold text-emerald-800 underline underline-offset-4">View archived programs to restore it</Link>}
+        </div>
+      )}
 
-      <section aria-labelledby="shifts-title" className="mt-10">
-        <h2 id="shifts-title" tabIndex={-1} className="text-2xl font-semibold tracking-tight">Shifts</h2>
-        <div className={`mt-4 grid items-start gap-5 ${coordinator ? "lg:grid-cols-2" : "max-w-3xl"}`}>
+      {coordinator && (
+        <nav aria-label="Program sections" className="mt-6 flex flex-wrap gap-2">
+          <a href="#shifts-title" className="action-secondary">Shifts</a>
+          <a href="#schedule-title" className="action-secondary">Schedule</a>
+          <a href="#members-title" className="action-secondary">Members</a>
+        </nav>
+      )}
+
+      <div className={`mt-8 ${coordinator ? "grid items-start gap-8 lg:grid-cols-2" : "max-w-3xl"}`}>
+        <section aria-labelledby="shifts-title" className="min-w-0">
+          <h2 id="shifts-title" tabIndex={-1} className="control-focus mb-4 scroll-mt-4 rounded-sm text-2xl font-semibold tracking-tight">
+            Shifts
+          </h2>
           {shifts.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-slate-600">No shifts scheduled yet.</p>
           ) : (
-            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200">
+            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
               {shifts.map((shift) => {
                 const schedule = `${dateTime.formatRange(shift.starts_at, shift.ends_at)} (${timeZone})`;
                 const editable = shift.state !== "closed";
@@ -80,9 +96,7 @@ export default async function ProgramDetailsPage({
                           {shift.location}
                         </Link>
                       </h3>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                        {shiftLabels[shift.state]}
-                      </span>
+                      <ShiftStatus state={shift.state} />
                     </div>
                     <p className="mt-1 text-sm text-slate-700">{schedule}</p>
                     <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
@@ -106,14 +120,29 @@ export default async function ProgramDetailsPage({
               })}
             </ul>
           )}
-          {coordinator && (
-            <div className="min-w-0 space-y-5">
-              <ShiftForm programId={program.id} timeZone={timeZone} />
-              {!program.archived_at && <RecurringScheduleForm programId={program.id} timeZone={timeZone} />}
+        </section>
+
+        {coordinator && (
+          <section aria-labelledby="schedule-title" className="min-w-0">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="schedule-title" tabIndex={-1} className="control-focus scroll-mt-4 rounded-sm text-2xl font-semibold tracking-tight">
+                Schedule
+              </h2>
+              {!program.archived_at && (
+                <a href="#recurring-schedule-title" className="action-secondary">Recurring schedule</a>
+              )}
             </div>
-          )}
-        </div>
-      </section>
+            {program.archived_at ? (
+              <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">Restore the program to schedule new shifts.</p>
+            ) : (
+              <div className="space-y-5">
+                <ShiftForm programId={program.id} timeZone={timeZone} />
+                <RecurringScheduleForm programId={program.id} timeZone={timeZone} />
+              </div>
+            )}
+          </section>
+        )}
+      </div>
 
       {coordinator && (
         <MemberManager

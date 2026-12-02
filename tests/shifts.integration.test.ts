@@ -13,6 +13,7 @@ import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
 import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
+import { setProgramArchived } from "@/server/programs";
 import { generateSchedule } from "@/server/recurring-schedule";
 import { discoverShifts } from "@/server/shift-discovery";
 import { addShiftNote, closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
@@ -625,6 +626,19 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       from: "2027-04-05", to: "2027-04-26", weekday: 1, startTime: "09:30",
       durationMinutes: 90, location: "  Community Hall  ", requiredHeadcount: 4,
     };
+
+    test("blocks both scheduling paths during archive and allows them after restoring", async () => {
+      const shift = await addEmptyShift("Archived scheduling", new Date("2027-04-04T09:00:00Z"));
+      const programId = shift.program_id;
+      const manual = { date: "2027-04-04", startTime: "09:00", durationMinutes: 45, location: "Restore verification", requiredHeadcount: 1 };
+      await setProgramArchived(coordinator, programId, true);
+      await expect(createShift(coordinator, programId, manual)).rejects.toMatchObject({ code: "PROGRAM_ARCHIVED" });
+      await expect(generateSchedule(coordinator, programId, pattern)).rejects.toMatchObject({ code: "PROGRAM_ARCHIVED" });
+      expect((await getShiftDetails(coordinator, shift.id)).shift.id).toBe(shift.id);
+      await setProgramArchived(coordinator, programId, false);
+      await expect(createShift(coordinator, programId, manual)).resolves.toMatchObject({ location: manual.location });
+      expect((await generateSchedule(coordinator, programId, pattern)).created).toHaveLength(4);
+    });
 
     test("reports holiday and occupied slots, and reruns preserve earlier shifts and events", async () => {
       const { program_id: programId } = await addEmptyShift("Recurring workshop", new Date("2027-04-04T09:00:00Z"));
