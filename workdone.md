@@ -436,6 +436,10 @@ Hosted migration 0007 was applied before deploying the feature build. The runtim
 
 On Vercel commit `cafd643`, Playwright verified both demo sign-ins, the calendar and roster downloads, and the filled shift’s waitlist entry point. The final local production build, lint, type checking and 51 tests passed. The submission, five supporting docs, planning documents and assessment index were checked against the release.
 
+## 82. Open shift details from anywhere in a search result
+
+Each Shifts result is one link, so clicking the location, schedule, or status badge opens the same detail page. Playwright checked Open, Partially Filled, Filled and Closed badges for both roles. The return link kept the chosen filter, sort order and results page. The row also opened with Enter and fit at 320 px.
+
 ## Next checkpoint
 
 Review the submission links and walkthrough before sending it.

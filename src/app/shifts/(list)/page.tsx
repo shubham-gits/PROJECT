@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
@@ -60,6 +60,7 @@ export default async function ShiftsPage({
   };
   const result = "result" in query ? query.result : undefined;
   const errorMessage = "error" in query ? query.error : undefined;
+  const resultsHref = pageHref(result?.page ?? 1);
   const lastPage = result ? Math.ceil(result.total / result.pageSize) : 0;
   const pageSize = result?.pageSize ?? 20;
   const pageSizes = [...new Set([10, 20, 50, pageSize])].sort((a, b) => a - b);
@@ -180,23 +181,34 @@ export default async function ShiftsPage({
           </div>
           {result.items.length > 0 ? (
             <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-              {result.items.map((shift) => (
-                <li key={shift.id} className="grid items-center gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6">
-                  <div className="min-w-0">
-                    <h3 className="font-semibold wrap-break-word">
-                      <Link href={pagePath(`/shifts/${shift.id}`, { fromSearch: pageHref(result.page) })} className="control-focus rounded-sm text-emerald-800 underline decoration-emerald-800/35 underline-offset-4 hover:decoration-emerald-800">
-                        {shift.location}
-                      </Link>
-                    </h3>
-                    <p className="mt-1 text-sm wrap-break-word text-slate-600">{shift.program_name}</p>
-                  </div>
-                  <p className="text-sm text-slate-700">{dateTime.formatRange(shift.starts_at, shift.ends_at)}</p>
-                  <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
-                    <ShiftStatus state={shift.state} />
-                    <span className="text-xs text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</span>
-                  </div>
-                </li>
-              ))}
+              {result.items.map((shift) => {
+                const rowId = `shift-result-${shift.id}`;
+                return (
+                  <li key={shift.id} className="first:rounded-t-2xl last:rounded-b-2xl">
+                    <Link
+                      href={pagePath(`/shifts/${shift.id}`, { fromSearch: resultsHref })}
+                      aria-labelledby={`${rowId}-location`}
+                      aria-describedby={`${rowId}-program ${rowId}-time ${rowId}-status`}
+                      className="group control-focus grid items-center gap-3 rounded-[inherit] px-4 py-4 hover:bg-emerald-50/60 focus-visible:bg-emerald-50/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6"
+                    >
+                      <div className="min-w-0">
+                        <h3 id={`${rowId}-location`} className="font-semibold wrap-break-word text-emerald-800 underline decoration-emerald-800/35 underline-offset-4 group-hover:decoration-emerald-800">
+                          {shift.location}
+                        </h3>
+                        <p id={`${rowId}-program`} className="mt-1 text-sm wrap-break-word text-slate-600">{shift.program_name}</p>
+                      </div>
+                      <p id={`${rowId}-time`} className="text-sm text-slate-700">{dateTime.formatRange(shift.starts_at, shift.ends_at)}</p>
+                      <div className="flex items-center justify-between gap-3">
+                        <div id={`${rowId}-status`} className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end sm:gap-1">
+                          <ShiftStatus state={shift.state} />
+                          <span className="text-xs text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</span>
+                        </div>
+                        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
