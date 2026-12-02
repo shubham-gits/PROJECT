@@ -36,4 +36,15 @@ Sign-in attempts are keyed by email and can exist before an account exists. Post
 
 ## At 100× the data
 
-I would measure unfiltered list queries, deep offset pages, dashboard aggregates, and timeline growth first. Those paths read or retain more rows as the dataset grows. I would revisit keyset pagination or maintained counts once query plans show where the cost is.
+I ran the SQL emitted by the application through `EXPLAIN (ANALYZE, BUFFERS)` on disposable PostgreSQL 16.16. The fixture had 50 programs, five of them archived, 5,000 shifts, 10,000 active signups, and 5,000 cancelled signups. Each time is the median of seven warm executions of the main query. The readings describe local database execution and exclude request handling and network time.
+
+| Query | Median | Plan observation |
+| --- | ---: | --- |
+| Shift list for one program | 2.6 ms | The signup index was probed for each of the 100 matched shifts. |
+| Shift list for a volunteer in three programs | 3.6 ms | The signup index was probed for 300 matched shifts. |
+| All active programs, first page | 28.3 ms | The count and list visited 4,500 eligible shifts. |
+| All active programs, page 220 | 29.0 ms | The offset still required counts for all 4,500 eligible shifts. |
+| Coordinator dashboard | 38.0 ms | The signup history scanned 15,000 signup rows. The fill-state count ran for 315 shifts in the local week. |
+| Volunteer dashboard | 10.6 ms | The history scanned the same signup table, and the local weekly fill-state count ran for 21 scoped shifts. |
+
+The existing `LATERAL` count limits signup work to matching shifts. Broad discovery and the dashboard history are the first paths I would remeasure as data grows. For broad search the exact total requires reading all matches, and deep pages add offset work. For the dashboard, signup history was the largest part of the coordinator plan. I would revisit pagination and timestamp indexes after measuring at the next data size.

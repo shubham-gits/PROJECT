@@ -149,3 +149,7 @@ The navigation renders the alert count on the server. Dismissal uses the same re
 Demo programs have stable IDs. Each shift ID includes its program, local date, and start time. A same-day rerun keeps the existing slots, including edited or deleted shifts. Running the seed on a later local date adds fresh slots and preserves the earlier timeline. Setup adds memberships when a demo program is created, and new sample signups use the current membership and overlap constraints.
 
 A password supplied through `SEED_VOLUNTEER_PASSWORD` enables the full demo dataset. The seed creates missing accounts and preserves existing password hashes. The rest of the data is written in the same transaction, so a failure rolls back the batch.
+
+## Decision 25 · Keep the dashboard signup date filter
+
+I compared the existing local date filter with a query that joins signup rows directly to the eight calendar weeks. Both produced identical responses for coordinators and volunteers. Alternating the two queries on the same 5,000-shift fixture gave medians of 38.0 and 41.7 ms for coordinators, and 10.6 and 31.0 ms for volunteers. I kept the date filter because it was faster in both comparisons. The [benchmark notes](schema.md) record where the current query spends its work.
