@@ -80,9 +80,6 @@ export function MemberManager({ programId, members }: { programId: string; membe
           </h2>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-sm text-slate-600">{memberCount}</span>
-            <a href={`/api/programs/${programId}/roster.csv`} download className="action-secondary">
-              Download roster CSV
-            </a>
             <a href="#add-member-title" className="action-primary">Add volunteer</a>
           </div>
         </div>

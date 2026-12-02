@@ -416,6 +416,10 @@ The coordinator CSV includes current members and volunteers with qualifying sign
 
 The strengthened PostgreSQL tests reproduced the missing rows on the previous query and passed with the fix. All 48 tests passed. Playwright downloaded the archived-program roster and verified the recurring generator’s created, holiday and duplicate outcomes. Goal 7 is marked Done in the submission.
 
+## 78. Make the roster download visible on program details
+
+The live coordinator download worked from the Members section, below the schedule and shift list. The link now sits by the program name. Playwright checked visibility at 320, 390 and 1440 px, downloaded the roster from active and archived programs, and verified that volunteers cannot access the export.
+
 ## Next checkpoint
 
 Review the submission, finish the prompt log, and refresh the hosted demo fixtures.

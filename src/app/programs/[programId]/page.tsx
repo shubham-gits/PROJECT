@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -48,10 +49,17 @@ export default async function ProgramDetailsPage({
       >
         {coordinator ? "All programs" : "My Programs"}
       </Link>
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <h1 className="min-w-0 text-4xl font-semibold tracking-tight wrap-break-word sm:text-5xl">{program.name}</h1>
-        {program.archived_at && (
-          <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-medium text-slate-700">Archived</span>
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="min-w-0 text-4xl font-semibold tracking-tight wrap-break-word sm:text-5xl">{program.name}</h1>
+          {program.archived_at && (
+            <span className="rounded-full bg-slate-200 px-3 py-1 text-sm font-medium text-slate-700">Archived</span>
+          )}
+        </div>
+        {coordinator && (
+          <a href={`/api/programs/${program.id}/roster.csv`} download className="action-secondary gap-2">
+            <Download aria-hidden="true" className="size-4 shrink-0" />Download roster CSV
+          </a>
         )}
       </div>
       <p className="mt-3 max-w-3xl text-base leading-relaxed wrap-break-word whitespace-pre-wrap text-slate-700">
