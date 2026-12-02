@@ -42,6 +42,7 @@ const shifts: DemoShift[] = [
   { program: "pantry", day: 1, start: "13:00", location: "Riverside pickup desk", headcount: 3, volunteers: [2], note: "Arrange the grocery bags by pickup window before the doors open." },
   { program: "study", day: 1, start: "16:30", location: "Library study tables", headcount: 3, volunteers: [12] },
   { program: "trails", day: 2, start: "08:00", location: "North trail entrance", headcount: 2, volunteers: [1, 4] },
+  { program: "pantry", day: 2, start: "11:00", location: "Pantry packing team", headcount: 1, volunteers: [3] },
   { program: "study", day: 2, start: "17:30", location: "Community classroom", headcount: 3, volunteers: [11], dismissed: true },
   { program: "pantry", day: 3, start: "10:30", location: "Donation intake desk", headcount: 2, dismissed: true },
   { program: "trails", day: 3, start: "11:00", location: "Creek trail kiosk", headcount: 2 },
