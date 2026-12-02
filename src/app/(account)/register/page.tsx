@@ -15,7 +15,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
       <AccountForm mode="register" destination={destination} />
       <p className="mt-6 text-base text-slate-600">
         Already registered?{" "}
-        <Link href={loginHref(destination)} className="control-focus rounded-sm font-semibold text-emerald-800 underline underline-offset-4">
+        <Link href={loginHref(destination, { role: "volunteer" })} className="control-focus rounded-sm font-semibold text-emerald-800 underline underline-offset-4">
           Sign in
         </Link>
       </p>

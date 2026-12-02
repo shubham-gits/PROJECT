@@ -11,15 +11,16 @@ type Field = "name" | "email" | "password";
 type Failure = { message: string; fields?: Partial<Record<Field, string[]>> };
 type Result = { user?: { role: Role }; error?: Failure };
 
-function useAccountAction(action: Action, destination?: string, initialError?: string) {
+function useAccountAction(action: Action, destination?: string, initialError?: string, role?: Role) {
   const [error, setError] = useState<Failure | undefined>(initialError ? { message: initialError } : undefined);
   const [busy, setBusy] = useState(false);
+  const endpoint = pagePath(`/api/auth/${action}`, { role, returnTo: destination });
 
   async function submit(input?: Record<string, FormDataEntryValue>) {
     setError(undefined);
     setBusy(true);
     try {
-      const response = await fetch(`/api/auth/${action}`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         ...(input && {
           headers: { "Content-Type": "application/json" },
@@ -49,13 +50,13 @@ function useAccountAction(action: Action, destination?: string, initialError?: s
     setBusy(false);
   }
 
-  return { submit, error, busy };
+  return { submit, error, busy, endpoint };
 }
 
-export function AccountForm({ mode, destination, initialError }: {
-  mode: "login" | "register"; destination?: string; initialError?: string;
+export function AccountForm({ mode, destination, initialError, role }: {
+  mode: "login" | "register"; destination?: string; initialError?: string; role?: Role;
 }) {
-  const { submit, error, busy } = useAccountAction(mode, destination, initialError);
+  const { submit, error, busy, endpoint } = useAccountAction(mode, destination, initialError, role);
   const register = mode === "register";
   const fields = [
     ...(register ? [{ name: "name" as const, label: "Full name", type: "text", autoComplete: "name", maxLength: 100 }] : []),
@@ -70,7 +71,7 @@ export function AccountForm({ mode, destination, initialError }: {
   }
 
   return (
-    <form action={pagePath(`/api/auth/${mode}`, { returnTo: destination })} method="post" onSubmit={handleSubmit} className="mt-7 space-y-5">
+    <form action={endpoint} method="post" onSubmit={handleSubmit} className="mt-7 space-y-5">
       {fields.map(({ name, label, ...input }) => {
         const id = `account-${name}`;
         const message = error?.fields?.[name]?.[0];

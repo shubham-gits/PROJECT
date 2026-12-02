@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { loginHref, safeLoginDestination } from "@/lib/login-destination";
+import { loginHref, loginRole, safeLoginDestination } from "@/lib/login-destination";
 import { apiResponse, readJson } from "@/server/http";
 import { login } from "@/server/auth/login";
 import { setSession } from "@/server/auth/session";
@@ -10,7 +10,9 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request): Promise<Response> {
   const formRequest = request.headers.get("content-type")?.split(";")[0] === "application/x-www-form-urlencoded";
-  const destination = safeLoginDestination(new URL(request.url).searchParams.get("returnTo"));
+  const { searchParams } = new URL(request.url);
+  const destination = safeLoginDestination(searchParams.get("returnTo"));
+  const role = loginRole(searchParams.get("role"));
   const response = await apiResponse(request, async () => {
     let input: unknown;
     if (formRequest) {
@@ -20,6 +22,7 @@ export async function POST(request: Request): Promise<Response> {
       input = await readJson(request);
     }
     const user = await login(input);
+    if (role && user.role !== role) throw new DomainError("LOGIN_ROLE_MISMATCH");
     const response = formRequest
       ? new NextResponse(null, { status: 303, headers: { Location: destination ?? "/dashboard" } })
       : NextResponse.json({ user });
@@ -31,6 +34,6 @@ export async function POST(request: Request): Promise<Response> {
   const { error } = await response.json();
   return new NextResponse(null, {
     status: 303,
-    headers: { Location: loginHref(destination, { error: error.code }), "Cache-Control": "no-store" },
+    headers: { Location: loginHref(destination, { ...(role && { role }), error: error.code }), "Cache-Control": "no-store" },
   });
 }

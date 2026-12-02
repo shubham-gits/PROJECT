@@ -1,3 +1,5 @@
+import type { Role } from "@/server/auth/access";
+
 const signInPages = new Set(["/dashboard", "/programs", "/my-programs", "/shifts", "/alerts"]);
 const detailPath = /^\/(?:programs|shifts)\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
@@ -19,4 +21,8 @@ export function pagePath(path: string, search: Record<string, string | string[] 
 
 export function loginHref(destination?: string, extra: Record<string, string> = {}): string {
   return pagePath("/login", { ...extra, returnTo: safeLoginDestination(destination) });
+}
+
+export function loginRole(value: unknown): Role | undefined {
+  if (value === "coordinator" || value === "volunteer") return value;
 }

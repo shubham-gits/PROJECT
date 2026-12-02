@@ -178,6 +178,35 @@ describe.skipIf(!testDatabaseUrl)("Authentication with PostgreSQL", () => {
     expect(remaining.count).toBe(0);
   }, 30_000);
 
+  test("uses the stored role for role-specific JSON and native sign-in", async () => {
+    const address = email("role-portal");
+    const volunteer = await registerVolunteer({ email: address, name: "Volunteer", password });
+    const credentials = { email: address, password };
+    const mismatch = await signIn(writeRequest("/api/auth/login?role=coordinator", credentials));
+    expect(mismatch.status).toBe(401);
+    expect(mismatch.headers.has("Set-Cookie")).toBe(false);
+    expect((await mismatch.json()).error.code).toBe("LOGIN_ROLE_MISMATCH");
+
+    const destination = "/shifts?q=Pantry";
+    const search = new URLSearchParams({ role: "coordinator", returnTo: destination });
+    const form = () => new Request(`${origin}/api/auth/login?${search}`, {
+      method: "POST", headers: { Origin: origin }, body: new URLSearchParams(credentials),
+    });
+    const native = await signIn(form());
+    const retry = new URL(native.headers.get("Location") ?? "", origin);
+    expect(native.status).toBe(303);
+    expect(native.headers.has("Set-Cookie")).toBe(false);
+    expect(retry.pathname).toBe("/login");
+    expect(retry.searchParams.get("role")).toBe("coordinator");
+    expect(retry.searchParams.get("returnTo")).toBe(destination);
+    expect(retry.searchParams.get("error")).toBe("LOGIN_ROLE_MISMATCH");
+
+    search.set("role", "volunteer");
+    const signedIn = await signIn(form());
+    expect(signedIn.headers.get("Location")).toBe(destination);
+    expect(await (await getMe(meRequest(cookieFrom(signedIn)))).json()).toEqual({ user: volunteer });
+  });
+
   test("rejects a cross-site or missing origin on every auth write", async () => {
     for (const [path, route] of [
       ["/api/auth/register", register],

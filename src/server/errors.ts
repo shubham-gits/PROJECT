@@ -2,6 +2,7 @@ const errorCatalog = {
   VALIDATION: { status: 400, message: "Check the information you entered and try again." },
   UNAUTHENTICATED: { status: 401, message: "Sign in to continue." },
   INVALID_CREDENTIALS: { status: 401, message: "The email or password is incorrect." },
+  LOGIN_ROLE_MISMATCH: { status: 401, message: "Use the sign-in page for your account role." },
   FORBIDDEN: { status: 403, message: "You do not have permission to do that." },
   NOT_A_MEMBER: {
     status: 403,
