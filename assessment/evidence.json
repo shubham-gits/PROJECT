@@ -1,0 +1,1076 @@
+{
+  "baseline": "f00c2efd998df1c07b0b2eb138fed9aeb0bb5ae4",
+  "browserTool": "Playwright MCP 0.0.86, headless Chrome",
+  "produced": "2026-12-02",
+  "publicChecks": [
+    {
+      "requested": "/",
+      "finalPath": "/",
+      "status": 200,
+      "heading": "Volunteer Scheduling"
+    },
+    {
+      "requested": "/login",
+      "finalPath": "/login",
+      "status": 200,
+      "heading": "Sign in"
+    },
+    {
+      "requested": "/register",
+      "finalPath": "/register",
+      "status": 200,
+      "heading": "Create a volunteer account"
+    },
+    {
+      "requested": "/api/health",
+      "finalPath": "/api/health",
+      "status": 200,
+      "payload": "{\"status\":\"ok\",\"commit\":\"f00c2efd998df1c07b0b2eb138fed9aeb0bb5ae4\"}",
+      "heading": null
+    },
+    {
+      "requested": "/dashboard",
+      "finalPath": "/login",
+      "status": 200,
+      "heading": "Sign in"
+    }
+  ],
+  "pageCoverage": [
+    {
+      "label": "public-home",
+      "role": "signed out",
+      "path": "/",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 17,
+      "domReady": 97,
+      "filename": "public-home-desktop.png"
+    },
+    {
+      "label": "public-home",
+      "role": "signed out",
+      "path": "/",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 19,
+      "domReady": 55,
+      "filename": "public-home-tablet.png"
+    },
+    {
+      "label": "public-home",
+      "role": "signed out",
+      "path": "/",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 36,
+      "headHeight": 109,
+      "ttfb": 17,
+      "domReady": 46,
+      "filename": "public-home-mobile.png"
+    },
+    {
+      "label": "login",
+      "role": "signed out",
+      "path": "/login",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 24,
+      "domReady": 59,
+      "filename": "login-desktop.png"
+    },
+    {
+      "label": "login",
+      "role": "signed out",
+      "path": "/login",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 24,
+      "domReady": 59,
+      "filename": "login-tablet.png"
+    },
+    {
+      "label": "login",
+      "role": "signed out",
+      "path": "/login",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 36,
+      "headHeight": 109,
+      "ttfb": 12,
+      "domReady": 41,
+      "filename": "login-mobile.png"
+    },
+    {
+      "label": "register",
+      "role": "signed out",
+      "path": "/register",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 18,
+      "domReady": 43,
+      "filename": "register-desktop.png"
+    },
+    {
+      "label": "register",
+      "role": "signed out",
+      "path": "/register",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 13,
+      "domReady": 32,
+      "filename": "register-tablet.png"
+    },
+    {
+      "label": "register",
+      "role": "signed out",
+      "path": "/register",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 36,
+      "headHeight": 109,
+      "ttfb": 14,
+      "domReady": 31,
+      "filename": "register-mobile.png"
+    },
+    {
+      "label": "not-found",
+      "role": "signed out",
+      "path": "/assessment-page-not-found",
+      "status": 404,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 20,
+      "domReady": 45,
+      "filename": "not-found-desktop.png"
+    },
+    {
+      "label": "not-found",
+      "role": "signed out",
+      "path": "/assessment-page-not-found",
+      "status": 404,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 36,
+      "headHeight": 65,
+      "ttfb": 12,
+      "domReady": 35,
+      "filename": "not-found-tablet.png"
+    },
+    {
+      "label": "not-found",
+      "role": "signed out",
+      "path": "/assessment-page-not-found",
+      "status": 404,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 36,
+      "headHeight": 109,
+      "ttfb": 14,
+      "domReady": 33,
+      "filename": "not-found-mobile.png"
+    },
+    {
+      "label": "coordinator-dashboard",
+      "role": "coordinator",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 19,
+      "domReady": 42,
+      "filename": "coordinator-dashboard-desktop.png"
+    },
+    {
+      "label": "coordinator-dashboard",
+      "role": "coordinator",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 17,
+      "domReady": 45,
+      "filename": "coordinator-dashboard-tablet.png"
+    },
+    {
+      "label": "coordinator-dashboard",
+      "role": "coordinator",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 19,
+      "domReady": 41,
+      "filename": "coordinator-dashboard-mobile.png"
+    },
+    {
+      "label": "coordinator-programs",
+      "role": "coordinator",
+      "path": "/programs",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 36,
+      "domReady": 57,
+      "filename": "coordinator-programs-desktop.png"
+    },
+    {
+      "label": "coordinator-programs",
+      "role": "coordinator",
+      "path": "/programs",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 17,
+      "domReady": 40,
+      "filename": "coordinator-programs-tablet.png"
+    },
+    {
+      "label": "coordinator-programs",
+      "role": "coordinator",
+      "path": "/programs",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 17,
+      "domReady": 41,
+      "filename": "coordinator-programs-mobile.png"
+    },
+    {
+      "label": "coordinator-program-detail",
+      "role": "coordinator",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 36,
+      "domReady": 64,
+      "filename": "coordinator-program-detail-desktop.png"
+    },
+    {
+      "label": "coordinator-program-detail",
+      "role": "coordinator",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 24,
+      "domReady": 48,
+      "filename": "coordinator-program-detail-tablet.png"
+    },
+    {
+      "label": "coordinator-program-detail",
+      "role": "coordinator",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 25,
+      "domReady": 66,
+      "filename": "coordinator-program-detail-mobile.png"
+    },
+    {
+      "label": "archived-program-detail",
+      "role": "coordinator",
+      "path": "/programs/73f0e2f9-f7f0-801a-aa43-f3f79f82024b",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 20,
+      "domReady": 47,
+      "filename": "archived-program-detail-desktop.png"
+    },
+    {
+      "label": "archived-program-detail",
+      "role": "coordinator",
+      "path": "/programs/73f0e2f9-f7f0-801a-aa43-f3f79f82024b",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 20,
+      "domReady": 51,
+      "filename": "archived-program-detail-tablet.png"
+    },
+    {
+      "label": "archived-program-detail",
+      "role": "coordinator",
+      "path": "/programs/73f0e2f9-f7f0-801a-aa43-f3f79f82024b",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 22,
+      "domReady": 53,
+      "filename": "archived-program-detail-mobile.png"
+    },
+    {
+      "label": "coordinator-shifts",
+      "role": "coordinator",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 22,
+      "domReady": 50,
+      "filename": "coordinator-shifts-desktop.png"
+    },
+    {
+      "label": "coordinator-shifts",
+      "role": "coordinator",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 22,
+      "domReady": 49,
+      "filename": "coordinator-shifts-tablet.png"
+    },
+    {
+      "label": "coordinator-shifts",
+      "role": "coordinator",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 21,
+      "domReady": 54,
+      "filename": "coordinator-shifts-mobile.png"
+    },
+    {
+      "label": "coordinator-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 46,
+      "domReady": 78,
+      "filename": "coordinator-shift-detail-desktop.png"
+    },
+    {
+      "label": "coordinator-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 37,
+      "domReady": 99,
+      "filename": "coordinator-shift-detail-tablet.png"
+    },
+    {
+      "label": "coordinator-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 39,
+      "domReady": 94,
+      "filename": "coordinator-shift-detail-mobile.png"
+    },
+    {
+      "label": "closed-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/5a6de344-a0d8-8dbc-a819-247ee5eb9e91",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 28,
+      "domReady": 64,
+      "filename": "closed-shift-detail-desktop.png"
+    },
+    {
+      "label": "closed-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/5a6de344-a0d8-8dbc-a819-247ee5eb9e91",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 28,
+      "domReady": 61,
+      "filename": "closed-shift-detail-tablet.png"
+    },
+    {
+      "label": "closed-shift-detail",
+      "role": "coordinator",
+      "path": "/shifts/5a6de344-a0d8-8dbc-a819-247ee5eb9e91",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 28,
+      "domReady": 73,
+      "filename": "closed-shift-detail-mobile.png"
+    },
+    {
+      "label": "coordinator-alerts",
+      "role": "coordinator",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 34,
+      "domReady": 70,
+      "filename": "coordinator-alerts-desktop.png"
+    },
+    {
+      "label": "coordinator-alerts",
+      "role": "coordinator",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 18,
+      "domReady": 66,
+      "filename": "coordinator-alerts-tablet.png"
+    },
+    {
+      "label": "coordinator-alerts",
+      "role": "coordinator",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 23,
+      "domReady": 66,
+      "filename": "coordinator-alerts-mobile.png"
+    },
+    {
+      "label": "coordinator-my-programs",
+      "role": "coordinator",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 13,
+      "domReady": 43,
+      "filename": "coordinator-my-programs-desktop.png"
+    },
+    {
+      "label": "coordinator-my-programs",
+      "role": "coordinator",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 14,
+      "domReady": 57,
+      "filename": "coordinator-my-programs-tablet.png"
+    },
+    {
+      "label": "coordinator-my-programs",
+      "role": "coordinator",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 16,
+      "domReady": 50,
+      "filename": "coordinator-my-programs-mobile.png"
+    },
+    {
+      "label": "volunteer-programs",
+      "role": "volunteer",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 19,
+      "domReady": 48,
+      "filename": "volunteer-programs-desktop.png"
+    },
+    {
+      "label": "volunteer-programs",
+      "role": "volunteer",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 18,
+      "domReady": 56,
+      "filename": "volunteer-programs-tablet.png"
+    },
+    {
+      "label": "volunteer-programs",
+      "role": "volunteer",
+      "path": "/my-programs",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 21,
+      "domReady": 58,
+      "filename": "volunteer-programs-mobile.png"
+    },
+    {
+      "label": "volunteer-program-detail",
+      "role": "volunteer",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 28,
+      "domReady": 57,
+      "filename": "volunteer-program-detail-desktop.png"
+    },
+    {
+      "label": "volunteer-program-detail",
+      "role": "volunteer",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 20,
+      "domReady": 50,
+      "filename": "volunteer-program-detail-tablet.png"
+    },
+    {
+      "label": "volunteer-program-detail",
+      "role": "volunteer",
+      "path": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 16,
+      "domReady": 48,
+      "filename": "volunteer-program-detail-mobile.png"
+    },
+    {
+      "label": "volunteer-dashboard",
+      "role": "volunteer",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 26,
+      "domReady": 65,
+      "filename": "volunteer-dashboard-desktop.png"
+    },
+    {
+      "label": "volunteer-dashboard",
+      "role": "volunteer",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 32,
+      "domReady": 71,
+      "filename": "volunteer-dashboard-tablet.png"
+    },
+    {
+      "label": "volunteer-dashboard",
+      "role": "volunteer",
+      "path": "/dashboard",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 31,
+      "domReady": 69,
+      "filename": "volunteer-dashboard-mobile.png"
+    },
+    {
+      "label": "volunteer-shifts",
+      "role": "volunteer",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 33,
+      "domReady": 75,
+      "filename": "volunteer-shifts-desktop.png"
+    },
+    {
+      "label": "volunteer-shifts",
+      "role": "volunteer",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 28,
+      "domReady": 70,
+      "filename": "volunteer-shifts-tablet.png"
+    },
+    {
+      "label": "volunteer-shifts",
+      "role": "volunteer",
+      "path": "/shifts",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 36,
+      "domReady": 80,
+      "filename": "volunteer-shifts-mobile.png"
+    },
+    {
+      "label": "volunteer-shift-detail",
+      "role": "volunteer",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 49,
+      "domReady": 90,
+      "filename": "volunteer-shift-detail-desktop.png"
+    },
+    {
+      "label": "volunteer-shift-detail",
+      "role": "volunteer",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 29,
+      "domReady": 73,
+      "filename": "volunteer-shift-detail-tablet.png"
+    },
+    {
+      "label": "volunteer-shift-detail",
+      "role": "volunteer",
+      "path": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 24,
+      "domReady": 63,
+      "filename": "volunteer-shift-detail-mobile.png"
+    },
+    {
+      "label": "volunteer-alerts",
+      "role": "volunteer",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 1440,
+      "scrollWidth": 1440,
+      "navHeight": 38,
+      "headHeight": 65,
+      "ttfb": 18,
+      "domReady": 50,
+      "filename": "volunteer-alerts-desktop.png"
+    },
+    {
+      "label": "volunteer-alerts",
+      "role": "volunteer",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 768,
+      "scrollWidth": 768,
+      "navHeight": 38,
+      "headHeight": 111,
+      "ttfb": 19,
+      "domReady": 54,
+      "filename": "volunteer-alerts-tablet.png"
+    },
+    {
+      "label": "volunteer-alerts",
+      "role": "volunteer",
+      "path": "/alerts",
+      "status": 200,
+      "viewport": 390,
+      "scrollWidth": 390,
+      "navHeight": 82,
+      "headHeight": 155,
+      "ttfb": 15,
+      "domReady": 45,
+      "filename": "volunteer-alerts-mobile.png"
+    }
+  ],
+  "accessChecks": [
+    {
+      "role": "signed out",
+      "requested": "/dashboard",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/programs",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/my-programs",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/shifts",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/alerts",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/programs/00000000-0000-4000-8000-000000000000",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "signed out",
+      "requested": "/shifts/00000000-0000-4000-8000-000000000000",
+      "final": "/login",
+      "http": 200
+    },
+    {
+      "role": "coordinator",
+      "requested": "filled shift",
+      "final": "/shifts/59bba37f-b355-81a2-aecf-6c2932194ac1",
+      "heading": "North trail entrance"
+    },
+    {
+      "role": "coordinator",
+      "requested": "open shift",
+      "final": "/shifts/14fd39ec-6a50-84a0-a9af-95328794bc8b",
+      "heading": "Grocery sorting room"
+    },
+    {
+      "role": "volunteer",
+      "requested": "/programs",
+      "final": "/my-programs",
+      "http": 200,
+      "heading": "My Programs"
+    },
+    {
+      "role": "volunteer",
+      "requested": "/programs/8fcefbcf-0605-86d6-afa9-7d055dc17ebf",
+      "final": "/programs/8fcefbcf-0605-86d6-afa9-7d055dc17ebf",
+      "http": 404,
+      "heading": "404"
+    },
+    {
+      "role": "volunteer",
+      "requested": "/shifts/00000000-0000-4000-8000-000000000000",
+      "final": "/shifts/00000000-0000-4000-8000-000000000000",
+      "http": 404,
+      "heading": "404"
+    },
+    {
+      "role": "volunteer at 320 px",
+      "requested": "/dashboard",
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    {
+      "role": "volunteer at 320 px",
+      "requested": "/shifts",
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    {
+      "role": "volunteer at 320 px",
+      "requested": "/programs/607e9fdd-6bf6-8c4d-aca4-2bed1269f5a5",
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    {
+      "role": "volunteer at 320 px",
+      "requested": "/shifts/99139b3a-79c3-8e63-abba-f90d8719e626",
+      "viewport": 320,
+      "scrollWidth": 320
+    },
+    {
+      "role": "volunteer at 320 px",
+      "requested": "/alerts",
+      "viewport": 320,
+      "scrollWidth": 320
+    }
+  ],
+  "captureIssues": [],
+  "workflowChecks": [
+    {
+      "id": "F01",
+      "label": "Public nav, native validation, and voluntary registration",
+      "result": "pass",
+      "detail": "Registered a synthetic volunteer; browser rejected an invalid email and showed the registration success state."
+    },
+    {
+      "id": "F02",
+      "label": "Invalid sign-in, both roles, and no-membership state",
+      "result": "pass",
+      "detail": "Wrong credentials displayed uniform feedback; both roles opened Dashboard; new volunteer saw a legitimate empty state."
+    },
+    {
+      "id": "F03",
+      "label": "Coordinator program create, edit, archive, restore; dialog keyboard",
+      "result": "pass",
+      "detail": "Server rejected blank trimmed name; successful create/edit/archive/restore; Escape dismissed dialog and returned focus."
+    },
+    {
+      "id": "F04",
+      "label": "Server role and membership boundaries",
+      "result": "pass",
+      "detail": "Role rejection and out-of-scope 404 before membership; two coordinator additions; new program appeared to the volunteer without management controls."
+    },
+    {
+      "id": "F05",
+      "label": "Shift create, edit, date controls, and delete-dialog cancellation",
+      "result": "pass",
+      "detail": "Created three fixture shifts and verified an edit through authenticated readback. Opened and cancelled delete confirmation."
+    },
+    {
+      "id": "F06",
+      "label": "Alerts, volunteer signup, coordinator signup, overlap, and cancellation",
+      "result": "pass",
+      "detail": "Saw Open, Partially Filled and Filled. Overlap explained, filled action unavailable, cancellation restored the dismissed alert for both roles."
+    },
+    {
+      "id": "F07",
+      "label": "Early close feedback and past shift closure lock",
+      "result": "pass",
+      "detail": "The app explained early closure and closed the past shift with its existing roster intact."
+    },
+    {
+      "id": "F08",
+      "label": "Timeline, role controls, and retry after simulated network failure",
+      "result": "pass",
+      "detail": "Timeline was visible to both; only coordinator could add. A deliberately interrupted request showed an actionable error and preserved the draft until retry."
+    },
+    {
+      "id": "F09",
+      "label": "Search, program/state/date filters, sorting, paging, and reset",
+      "result": "pass",
+      "detail": "Verified 10-result pagination, combined filters and sort, empty results, and control/result reset."
+    },
+    {
+      "id": "F10",
+      "label": "Recurring form, validation, duplicate and holiday report",
+      "result": "pass",
+      "detail": "The end-date field carried validation. Report linked one created shift and listed the holiday and the existing slot."
+    },
+    {
+      "id": "F11",
+      "label": "Roster CSV download and membership guard",
+      "result": "pass",
+      "detail": "Browser downloaded the CSV; confirmed both signup-hour totals and volunteer denial. An upcoming signup prevented membership removal."
+    },
+    {
+      "id": "F12",
+      "label": "Dashboard charts, scoped history, and mobile navigation dimensions",
+      "result": "pass",
+      "detail": "Verified both dashboard variants and sparse weeks, plus mobile nav wrapping and current-link semantics."
+    },
+    {
+      "id": "F13",
+      "label": "Signed-out deep-link return and logout",
+      "result": "pass",
+      "detail": "Sign-out cleared the session. Protected deep link redirected; login succeeded and landed on Dashboard."
+    },
+    {
+      "id": "F14",
+      "label": "Sign-in behavior with JavaScript disabled",
+      "result": "limitation reproduced",
+      "detail": "The visible form submits URL-encoded data without JavaScript and the JSON-only API responds 400. This is a verified limitation, not a pass for no-JS sign-in."
+    },
+    {
+      "id": "F15",
+      "label": "Compare archived program controls and active lists",
+      "result": "product behavior confirmed",
+      "detail": "Archived program left defaults and blocked new signup. Manual shift creation and membership remained available, while recurring form was hidden."
+    },
+    {
+      "id": "F16",
+      "label": "Keyboard baseline and 320 px form dialogs",
+      "result": "pass",
+      "detail": "Create dialog fitted the 320 × 780 viewport and Escape dismissed it; initial keyboard target recorded."
+    }
+  ],
+  "observedBehavior": {
+    "archivedFilterPersistsReload": false,
+    "shiftFilterNames": [
+      "  - combobox \"Program\":",
+      "  - combobox \"Fill state\":",
+      "  - combobox \"Sort by\":",
+      "  - combobox \"Order\":",
+      "  - combobox \"Shifts per page\":"
+    ],
+    "mobileNav": {
+      "height": 82,
+      "noCurrent": true
+    },
+    "deepLinkPreserved": false,
+    "postLoginDestination": "/dashboard",
+    "noJs": {
+      "status": 400,
+      "code": "VALIDATION",
+      "path": "/api/auth/login"
+    },
+    "archiveActions": {
+      "archivedNewShift": true,
+      "archivedRecurring": false,
+      "archivedMembers": true,
+      "manualShiftCreation": true,
+      "signupResult": 409
+    },
+    "firstKeyboardTarget": {
+      "tag": "A",
+      "text": "Volunteer Scheduling"
+    }
+  },
+  "diagnostics": {
+    "responsive": [
+      {
+        "Name": "console-error, Failed to load resource: the server responded with a status of 404 ()",
+        "Count": 1
+      },
+      {
+        "Name": "console-error, Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Count": 6
+      },
+      {
+        "Name": "requestfailed, net::ERR_ABORTED",
+        "Count": 32
+      },
+      {
+        "Name": "response, 404",
+        "Count": 5
+      }
+    ],
+    "workflows": [
+      {
+        "Name": "console-error",
+        "Count": 9
+      },
+      {
+        "Name": "requestfailed, net::ERR_ABORTED",
+        "Count": 20
+      },
+      {
+        "Name": "requestfailed, net::ERR_FAILED",
+        "Count": 1
+      },
+      {
+        "Name": "response, 400",
+        "Count": 2
+      },
+      {
+        "Name": "response, 401",
+        "Count": 1
+      },
+      {
+        "Name": "response, 404",
+        "Count": 1
+      },
+      {
+        "Name": "response, 409",
+        "Count": 3
+      }
+    ]
+  },
+  "workflowScreenshots": [
+    "state-empty-volunteer-programs-mobile.png",
+    "state-create-program-dialog-desktop.png",
+    "state-delete-confirmation-desktop.png",
+    "state-shifts-empty-desktop.png",
+    "state-recurring-result-desktop.png"
+  ]
+}

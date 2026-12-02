@@ -153,3 +153,43 @@ A password supplied through `SEED_VOLUNTEER_PASSWORD` enables the full demo data
 ## Decision 25 · Keep the dashboard signup date filter
 
 I compared the existing local date filter with a query that joins signup rows directly to the eight calendar weeks. Both produced identical responses for coordinators and volunteers. Alternating the two queries on the same 5,000-shift fixture gave medians of 38.0 and 41.7 ms for coordinators, and 10.6 and 31.0 ms for volunteers. I kept the date filter because it was faster in both comparisons. The [benchmark notes](schema.md) record where the current query spends its work.
+
+## Decision 26 · Keep alerts visible in a compact mobile header
+
+The shared header measured 155 px at 390 px wide during the audit. The desktop header keeps the primary links visible. On narrow screens, the alert link and count stay in the header and the other signed-in destinations move into a keyboard-accessible menu. Those destinations take one extra action to reach, while the most time-sensitive entry remains visible.
+
+The server still loads the account and scoped alert count. The navigation client receives the display name, role and count, and handles the menu, current-page state and keyboard focus. The compact header measured 65 px at 390 px for both roles.
+
+## Decision 27 · Use in-page links for program tools
+
+On narrow screens, coordinators had to pass the shift list and scheduling forms to reach the roster. Program details now has direct links to Shifts, Schedule and Members, with shortcuts to the recurring form and the add-volunteer form. The links give each destination an addressable fragment and work with the browser's Back button and keyboard focus.
+
+Keeping the sections together means coordinators can move between the schedule, member list and forms without losing their place or form values. The page continues to render all applicable sections together, so very long shift and member lists still affect render cost.
+
+## Decision 28 · Keep secondary shift filters in a native disclosure
+
+Keyword search stays visible and secondary filters start collapsed at every width. Changing those filters takes an extra action, while the results move higher on the page. The applied-filter summary uses the same URL values that drive the server query. When that query fails validation, the controls reopen with feedback near the top of the form.
+
+## Decision 29 · Separate shift signup from closure
+
+Volunteers use a single panel for their own signup. Coordinators see a separate active roster because cancellation applies to a specific volunteer. Closure has its own section below these controls so its effect on the whole roster is clear. The exact close time and confirmation are planned for the closure behavior checkpoint.
+
+## Decision 30 · Use one dashboard with a responsive signup chart
+
+The Stitch dashboard sketches informed the emphasis on weekly totals, the link to find shifts, and the placement of the chart next to the fill-state breakdown on desktop. One dashboard serves both roles using their existing program access. The same eight dated values render as horizontal bars on narrow screens and columns on wider screens, so dates and zero counts stay visible in both layouts.
+
+## Decision 31 · Return to the requested page after sign-in
+
+Sign-in accepts a destination from a fixed list of application pages and from program or shift detail paths with a valid ID shape. The destination keeps the view's query parameters, and the destination page checks the user's role and membership on arrival. The login endpoint accepts both JSON and the browser's native form encoding through the same authentication service. Native failures redirect back with a public error code. Credentials stay in the POST body.
+
+## Decision 32 · Pause new scheduling during archive
+
+An archived program keeps its shifts, history, memberships and roster export. Coordinators can still manage an existing shift under the usual lifecycle rules. A shared program row lock orders manual and recurring scheduling against archive and restore. Both scheduling paths reject archived programs in the transaction. Restore opens those paths again.
+
+## Decision 33 · Confirm closure once the shift has ended
+
+The detail page shows the earliest close time in the organisation time zone. An open tab can enable the control when that time elapses. The coordinator confirms closure, and the server checks the current end time inside the transaction before locking the roster.
+
+## Decision 34 · Keep infrastructure changes separate from the UI release
+
+A disposable database verified that explicit grants and runtime-only row policies support normal application operations without schema ownership or RLS bypass. A hosted rollout needs its own migration and permission review. Signed sessions still expire after seven days and sign-out removes the current browser cookie. The proposed 30-day login-attempt retention period leaves the 15-minute failure window intact. A scheduled cleanup and per-session revocation would require separate implementation and verification.

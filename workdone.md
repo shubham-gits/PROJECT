@@ -322,6 +322,56 @@ I archived the two test programs and removed their temporary memberships and upc
 
 The production app redeployed `d2d9e7e` with its Vercel function region set to Mumbai (`bom1`), matching the Supabase region. The public `/api/health` endpoint returned HTTP 200 and `status: ok`. Both demo roles signed in, loaded their dashboards through functions executing in `bom1`, and signed out successfully.
 
+## 62. Start the UI/UX pass with the shared header
+
+The shared header now has a compact menu on narrow screens, a visible link with the scoped Alerts count, current-page and section indicators, and a keyboard skip link. On mobile the menu opens with focus on Dashboard and returns focus to its trigger when closed with Escape.
+
+Playwright MCP verified signed-out, coordinator and volunteer headers at 320, 390, 768 and 1440 px. The header measured 65 px at 390 px compared with 155 px in the audit. The checks covered role-specific links, menu dismissal, skip-link focus, mobile sign-out and the badge updating after an alert dismissal. Lint, type checking, seven unit tests and the production build passed.
+
+## 63. Standardise shift states and controls
+
+Shift search, Program details, Shift details and Alerts now use the same labelled status chips. Shift search and Shift details also share button, field, focus and feedback styles. The styled actions measured at least 44 px high in the browser.
+
+Playwright MCP verified both roles at 320, 390, 768 and 1440 px. It checked the four status treatments, keyboard focus, filter validation and reset, pagination, the disabled signup state, and the live status after signup and cancellation. A 183-character location fit the search and detail screens at 320 and 640 px. Lint, type checking, seven unit tests and the production build passed.
+
+## 64. Make Program details easier to navigate
+
+Coordinators can jump to Shifts, Schedule and Members from the top of Program details. Schedule links directly to the recurring form, and Members links to the add-volunteer form alongside the roster export. The section headings receive focus when a shortcut is used. Long program names now wrap within the page width.
+
+Playwright MCP verified both roles at 320, 390, 768 and 1440 px. It checked keyboard jumps, Back and direct section links, an 87-character name, empty states, archived and out-of-scope views, and Edit and Delete dialog focus. In the disposable database, it created a one-off shift and a recurring shift, added a volunteer, and downloaded the updated CSV. Lint, type checking, seven unit tests and the production build passed.
+
+## 65. Bring shift search results higher on the page
+
+Keyword search stays visible, with program, status, date, sorting and page-size controls in a collapsible Filters section. Applied options appear below the section so they stay visible when it is closed. If validation fails, the feedback appears under the keyword field and the filter controls reopen.
+
+Playwright MCP verified both roles at 320, 390, 768 and 1440 px. The first result was visible in the initial viewport at each width. The checks covered combined filters, the empty state, all three sort options, pagination, Back, out-of-range pages, date validation, reset, keyboard access and submitting filters with JavaScript disabled. Lint, type checking, seven unit tests and the production build passed.
+
+## 66. Put the primary action first on Shift details
+
+Volunteers see their signup status and applicable action together below the shift summary. Coordinators see volunteer assignment before the active roster, with closure in a separate section. The signup panel explains why a signup is unavailable, and a failed update shows its message alongside the relevant control. After a successful update, focus returns to the signup panel or coordinator roster.
+
+Playwright MCP verified both roles at 320, 390, 768 and 1440 px. It checked all four shift states, signup and cancellation for both roles, archived signup guidance, early and eligible closure, timeline notes, access scope and long labels. The primary action was visible without scrolling at all four widths on the open shift. Lint, type checking, seven unit tests and the production build passed.
+
+## 67. Make the Dashboard easier to scan across screen sizes
+
+The Dashboard now puts Find shifts beside the reporting period and gives the four weekly totals more prominence. The eight-week chart shows horizontal bars on mobile and columns on wider screens. The fill-state breakdown uses the shared status chips. When there are no shifts by program, coordinators can go to Programs and volunteers can go to My Programs.
+
+Playwright MCP compared the totals, weekly signups and both breakdowns with the Dashboard API for both roles at 320, 390, 768 and 1440 px. It also verified zero weeks, both empty-state links, keyboard navigation, a long program name and rendering with JavaScript disabled. Lint, type checking, seven unit tests and the production build passed.
+
+## 68. Finish the Alerts, account and program-list screens
+
+Alerts show the volunteers still needed, signup counts and local urgency. Dismissal updates the badge and returns focus to the list. The public home and account forms share the same controls and feedback styles. Program lists keep their role-specific destinations and explain how archived programs and volunteer memberships affect the list.
+
+## 69. Complete the navigation, closure and archive fixes
+
+Sign-in restores allowed app destinations and their search parameters. A native form submission uses the same authentication service, session cookie and request-origin check as the JSON login. Coordinator program status lives in the URL. Shift details can return to the filtered search that opened it. Closing a shift shows the eligible time and asks for confirmation. Archived programs keep their history and roster. The server and UI block new manual and recurring shifts until the program is restored.
+
+## 70. Verify recovery and run the release checks
+
+Dashboard, Alerts and My Programs have loading feedback. A route error can be retried, and missing or out-of-scope resources share a neutral recovery page. The favicon served locally and the Vitest configuration runs as ESM.
+
+All 46 Vitest tests passed on disposable PostgreSQL 16.16, including regression tests for native login and both archived scheduling paths. Playwright MCP passed 16 end-to-end workflows and captured 57 route screenshots at 390, 768 and 1440 px. Additional checks covered 320 px, stale capacity and archive updates, a stale alert, a delayed database read and recovery from a controlled database error. The live Vercel health check reported the prior commit `f00c2ef`. [Verification evidence](assessment/implementation-verification.md)
+
 ## Next checkpoint
 
-Start Phase 11 with the submission documents. Refresh the date-relative seed before the final walkthrough and submission.
+Review the implementation and verification evidence. The live release gate requires deploying the reviewed revision and verifying its commit.

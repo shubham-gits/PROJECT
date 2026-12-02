@@ -147,3 +147,11 @@ The assignment suggests about 12 hours in total. I did not track time during the
 ## Scope decisions
 
 All ten required goals are still in scope. Stretch goals are deferred. If a session overruns, I will simplify presentation first and record any incomplete requirement in SUBMISSION.md.
+
+## UI/UX blueprint follow-through
+
+The local release pass covers the role-aware interface and all eleven verified audit findings. The integration suite and browser checks exercised all ten assignment goals. The hosted verification for this revision follows repository review and deployment.
+
+The isolated measurements support keeping the current query structure for the demo. Revisit broad search, exact totals and dashboard history if real program data approaches the larger fixture size. Program shifts, roster and timeline remained complete in the dense mobile check. Measure representative hosted traffic before introducing additional caching or pagination.
+
+Review the runtime role grants and policies in a separate hosted preview before changing production credentials. The current session expires after seven days, sign-out clears the device cookie and active role and membership checks read the database. A future cleanup job can expire login-attempt rows after 30 days, in batches, by `window_started_at`. Verify the 15-minute failure window and row counts before enabling a job. Production revocation requirements and actual retention volume remain review items.
