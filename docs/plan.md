@@ -71,11 +71,13 @@
 
 36. Seeded the hosted database and verified two coordinators, twelve volunteers, four programs, and fourteen shifts. Both demo roles signed in and out on Vercel and received correctly scoped dashboard and alert data. The health endpoint reported `d2d9e7e`.
 
-37. Verified all ten goals against the production API and rendered pages on `d2d9e7e`. The walkthrough ended with both test programs archived, no test memberships or upcoming signups, and the original reviewer fixture counts confirmed. Moving the Vercel function to Mumbai is pending.
+37. Verified all ten goals against the production API and rendered pages on `d2d9e7e`. The walkthrough ended with both test programs archived, no test memberships or upcoming signups, and the original reviewer fixture counts confirmed.
+
+38. Completed Phase 10 after switching the Vercel function region to Mumbai and verifying the production redeploy. `/api/health` returned `status: ok` on `d2d9e7e`. Both demo roles signed in, loaded their dashboards in Mumbai, and signed out. Submission documentation comes next.
 
 ## Phase 10 deployment settings
 
-- Use Mumbai (`bom1`) for Vercel Functions to match the Supabase region (`ap-south-1`). The live walkthrough's health response routed through `bom1` and `iad1`, which indicates function execution in `iad1`. Change the function region and recheck the live response after redeploying. [Vercel region list](https://vercel.com/docs/regions) · [Vercel request routing](https://vercel.com/blog/life-of-a-vercel-request-navigating-the-edge-network#practical-example)
+- Vercel Functions run in Mumbai (`bom1`), matching the Supabase region (`ap-south-1`). The health and dashboard responses confirmed `bom1` after the redeploy. [Vercel region list](https://vercel.com/docs/regions) · [Vercel request routing](https://vercel.com/blog/life-of-a-vercel-request-navigating-the-edge-network#practical-example)
 - Set `DATABASE_URL`, `SESSION_SECRET`, and `ORG_TIMEZONE` for the production app. Keep `DIRECT_URL` in the local environment for migrations and seed commands. The running app uses the transaction pooler.
 - Verify that the live `/api/health` response reports the deployed Git SHA through `VERCEL_GIT_COMMIT_SHA`. Then sign in as both demo roles and follow the live walkthrough. [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
 

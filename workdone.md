@@ -316,8 +316,12 @@ On Vercel, both demo roles signed in, received a secure session cookie, loaded t
 
 All ten live checks passed on `d2d9e7e`. The walkthrough used both demo roles, the production API, and rendered pages for the programs, shift search, alerts, dashboard, and timeline. It covered signup and closure rules, the recurring schedule report and roster CSV, and the alert returning after a cancellation.
 
-I archived the two test programs and removed their temporary memberships and upcoming signups. A read-only database check confirmed the original seed still has four programs, fourteen shifts, 22 memberships, 15 active signups, and two dismissed alerts. The live health response still indicates that the function runs in `iad1`.
+I archived the two test programs and removed their temporary memberships and upcoming signups. A read-only database check confirmed the original seed still has four programs, fourteen shifts, 22 memberships, 15 active signups, and two dismissed alerts. At the time of the walkthrough, the live health response indicated function execution in `iad1`.
+
+## 61. Verify the Mumbai production redeploy
+
+The production app redeployed `d2d9e7e` with its Vercel function region set to Mumbai (`bom1`), matching the Supabase region. The public `/api/health` endpoint returned HTTP 200 and `status: ok`. Both demo roles signed in, loaded their dashboards through functions executing in `bom1`, and signed out successfully.
 
 ## Next checkpoint
 
-Set the Vercel function region to Mumbai, redeploy, and verify the region and deployed SHA. Refresh the date-relative seed shortly before submission.
+Start Phase 11 with the submission documents. Refresh the date-relative seed before the final walkthrough and submission.
