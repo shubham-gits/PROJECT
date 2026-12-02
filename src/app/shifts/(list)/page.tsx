@@ -1,5 +1,6 @@
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
+import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -84,13 +85,18 @@ export default async function ShiftsPage({
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
-      <header className="mb-6">
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Shifts</h1>
-        <p className="mt-2 text-sm text-slate-600">Dates and times use {timeZone}.</p>
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Shifts</h1>
+          <p className="mt-2 text-sm text-slate-600">Dates and times use {timeZone}.</p>
+        </div>
+        {user.role === "coordinator" && (
+          <Link href="/shifts/new" className="action-primary gap-2"><Plus aria-hidden="true" className="size-4" />Create shift</Link>
+        )}
       </header>
 
-      <form id="clear-shift-filters" action={path} method="get" />
-      <form key={JSON.stringify(filters)} action={path} method="get" role="search" aria-label="Find shifts" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+      <Form id="clear-shift-filters" action={path} />
+      <Form key={JSON.stringify(filters)} action={path} role="search" aria-label="Find shifts" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
         <label className="block text-sm font-medium text-slate-800">
           Program name or location
           <input name="q" type="search" defaultValue={value("q")} className={field} />
@@ -164,7 +170,7 @@ export default async function ShiftsPage({
           <button type="submit" form="clear-shift-filters" className="action-secondary">Clear filters</button>
           <button type="submit" className="action-primary">Apply filters</button>
         </div>
-      </form>
+      </Form>
 
       {result && (
         <section className="mt-7" aria-labelledby="shift-results">

@@ -205,3 +205,7 @@ The volunteer lists show the first three upcoming signups and the first three av
 ## Decision 36 · Put actionable shifts ahead of weekly reports
 
 The coordinator preview sits above the totals and uses the Alerts page’s existing date window, ordering and dismissal rules. It shows up to three understaffed shifts and links to the full list. The volunteer header features the earliest active booking. The remaining bookings appear below, so each shift appears once in the dashboard’s upcoming schedule.
+
+## Decision 37 · Reuse the shift form and update program tabs locally
+
+The dashboard and Shifts page link to the coordinator scheduling form. It reuses the existing form and program-scoped create endpoint, so the same scheduling and archive rules apply. Program creation uses the saved response to show the program in Active before the background refresh. Active and Archived share the loaded program list and keep the selected tab in the URL.

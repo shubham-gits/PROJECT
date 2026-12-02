@@ -2,18 +2,23 @@
 
 import { FolderOpen } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { ProgramAction, type ManagedProgram, type ProgramActionKind } from "./program-action";
 
-export function ProgramManager({ programs, showArchived }: { programs: ManagedProgram[]; showArchived: boolean }) {
+export function ProgramManager({ programs }: { programs: ManagedProgram[] }) {
   const router = useRouter();
-  const [notice, setNotice] = useState("");
+  const showArchived = useSearchParams().get("status") === "archived";
+  const [notice, setNotice] = useState<{ message: string; programId?: string }>();
+  const [createdPrograms, setCreatedPrograms] = useState<ManagedProgram[]>([]);
   const selectedFilter = useRef<HTMLAnchorElement>(null);
   const focusAfterMove = useRef(false);
-  const visible = programs.filter(({ archived }) => archived === showArchived);
-  const archivedCount = programs.filter(({ archived }) => archived).length;
+  const refreshAfterCreate = useRef(false);
+  const loadedIds = new Set(programs.map(({ id }) => id));
+  const listing = [...createdPrograms.filter(({ id }) => !loadedIds.has(id)), ...programs];
+  const visible = listing.filter(({ archived }) => archived === showArchived);
+  const archivedCount = listing.filter(({ archived }) => archived).length;
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -21,8 +26,23 @@ export function ProgramManager({ programs, showArchived }: { programs: ManagedPr
     selectedFilter.current?.focus();
   }, [programs]);
 
-  function programSaved(message: string, kind: ProgramActionKind) {
-    setNotice(message);
+  useEffect(() => {
+    if (showArchived || !refreshAfterCreate.current) return;
+    refreshAfterCreate.current = false;
+    router.refresh();
+  }, [router, showArchived]);
+
+  function programSaved(message: string, kind: ProgramActionKind, saved: ManagedProgram) {
+    setCreatedPrograms(current => kind === "create"
+      ? [saved, ...current]
+      : current.map(program => program.id === saved.id ? saved : program));
+    setNotice({ message, programId: kind === "create" ? saved.id : undefined });
+    if (kind === "create" && showArchived) {
+      // Let the Active tab render the saved program before starting the server refresh.
+      refreshAfterCreate.current = true;
+      window.history.pushState(null, "", "/programs");
+      return;
+    }
     focusAfterMove.current = kind === "archive" || kind === "restore";
     router.refresh();
   }
@@ -37,23 +57,35 @@ export function ProgramManager({ programs, showArchived }: { programs: ManagedPr
       <div className="mb-5 mt-7 flex flex-wrap items-center justify-between gap-3">
         <nav aria-label="Program status" className="flex max-w-full flex-wrap rounded-lg border border-slate-200 bg-white p-1">
           {[
-            { archived: false, label: "Active", count: programs.length - archivedCount },
-            { archived: true, label: "Archived", count: archivedCount },
-          ].map(({ archived, label, count }) => (
+            { archived: false, label: "Active", count: listing.length - archivedCount, href: "/programs" },
+            { archived: true, label: "Archived", count: archivedCount, href: "/programs?status=archived" },
+          ].map(({ archived, label, count, href }) => (
             <Link
               key={label}
-              href={archived ? "/programs?status=archived" : "/programs"}
+              href={href}
+              prefetch={false}
               ref={showArchived === archived ? selectedFilter : undefined}
               aria-current={showArchived === archived ? "page" : undefined}
               aria-label={`${label}, ${count} ${count === 1 ? "program" : "programs"}`}
-              onClick={() => setNotice("")}
+              onNavigate={event => {
+                event.preventDefault();
+                setNotice(undefined);
+                if (showArchived !== archived) window.history.pushState(null, "", href);
+              }}
               className="control-focus inline-flex min-h-11 items-center rounded-md px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 aria-current:bg-emerald-50 aria-current:text-emerald-900"
             >
               {label} <span className="ml-1 tabular-nums">{count}</span>
             </Link>
           ))}
         </nav>
-        <p role="status" className="text-sm font-medium text-emerald-900">{notice}</p>
+        <p role="status" className="text-sm font-medium text-emerald-900">
+          {notice?.message}
+          {notice?.programId && (
+            <Link href={`/programs/${notice.programId}`} className="control-focus ml-2 rounded-sm underline underline-offset-4">
+              View program
+            </Link>
+          )}
+        </p>
       </div>
 
       {visible.length === 0 ? (

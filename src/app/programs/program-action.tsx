@@ -8,8 +8,9 @@ export type ManagedProgram = { id: string; name: string; description: string; ar
 export type ProgramActionKind = "create" | "edit" | "archive" | "restore";
 type ProgramActionProps = (
   { kind: "create" } | { kind: "edit" | "archive" | "restore"; program: ManagedProgram }
-) & { onSaved: (message: string, kind: ProgramActionKind) => void };
+) & { onSaved: (message: string, kind: ProgramActionKind, program: ManagedProgram) => void };
 type Problem = { message: string; fields?: { name?: string[]; description?: string[] } };
+type SaveResult = { program: Omit<ManagedProgram, "archived"> & { archived_at: string | null } };
 
 const actions = {
   create: { label: "New program", title: "Create program", submit: "Create program", notice: "Program created.", icon: Plus },
@@ -61,8 +62,14 @@ export function ProgramAction(props: ProgramActionProps) {
         setError(result?.error ?? { message: "Couldn’t save the program. Please try again." });
         return;
       }
+      const { program: saved }: SaveResult = await response.json();
       setOpen(false);
-      onSaved(action.notice, kind);
+      onSaved(action.notice, kind, {
+        id: saved.id,
+        name: saved.name,
+        description: saved.description,
+        archived: saved.archived_at !== null,
+      });
     } catch {
       setError({ message: "Couldn’t reach the server. Please try again." });
     } finally {

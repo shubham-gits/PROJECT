@@ -1,4 +1,4 @@
-import { CalendarDays, CircleCheck, CircleDashed, FolderOpen, LayoutDashboard, Search, UsersRound } from "lucide-react";
+import { CalendarDays, CircleCheck, CircleDashed, FolderOpen, LayoutDashboard, Plus, Search, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -74,7 +74,10 @@ export default async function DashboardPage() {
               <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Coordinator Dashboard</h1>
               <p className="mt-2 text-sm text-slate-600">{period}</p>
             </div>
-            <Link href="/programs" className="action-primary gap-2"><FolderOpen aria-hidden="true" className="size-4" />Manage programs</Link>
+            <div className="flex flex-wrap gap-2.5">
+              <Link href="/shifts/new" className="action-primary gap-2"><Plus aria-hidden="true" className="size-4" />Create shift</Link>
+              <Link href="/programs" className="action-secondary gap-2"><FolderOpen aria-hidden="true" className="size-4" />Manage programs</Link>
+            </div>
           </header>
         ) : (
           <header className="grid items-center gap-5 rounded-3xl bg-linear-to-br from-emerald-950 to-emerald-900 p-5 text-white sm:p-8 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] md:gap-7">
@@ -171,6 +174,7 @@ export default async function DashboardPage() {
 
           <section aria-labelledby="program-breakdown-title" className={`${panel} mt-5`}>
             <h2 id="program-breakdown-title" className="text-xl font-semibold tracking-tight">Shifts by program</h2>
+            {coordinator && byProgram.length > 0 && <p className="mt-1 text-sm text-slate-600">Programs with shifts scheduled this week.</p>}
             {byProgram.length ? (
               <ul role="list" className="mt-2 divide-y divide-slate-200">
                 {byProgram.map(({ id, name, shifts }) => (

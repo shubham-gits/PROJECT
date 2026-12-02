@@ -392,6 +392,14 @@ The volunteer dashboard highlights the earliest confirmed shift in the header. A
 
 Playwright checked both roles at 320, 390, 768 and 1440 px, including alert counts, shift links, empty states and weekly reports. Lint, type checking, the production build and all 48 tests passed on the local setup with disposable PostgreSQL.
 
+## 74. Make coordinator scheduling and program creation easier to find
+
+Coordinators can open the Create shift form from Dashboard or Shifts, choose an active program, and open the saved shift. Active program details also link directly to their scheduling form. Creating a program from the Archived tab returns to Active and shows the saved program immediately with a link to its detail.
+
+The program tabs filter loaded data and keep their URL and browser history without a server request. Programs, Shifts and Create shift have loading states, and applying or clearing shift filters keeps navigation inside the app. Program and member reads perform their access or existence checks in the data query to reduce database round trips.
+
+Playwright reproduced the original hidden-program behaviour and verified that the fix shows the new program during a delayed refresh. It also confirmed shift creation, the saved schedule, client-side filtering, volunteer access restrictions and the loading fallback on delayed Programs navigation. The sampled warm coordinator requests on the existing Vercel build took 76–234 ms. The reported 9–15-second delay was not reproduced. All 48 tests and the production build passed.
+
 ## Next checkpoint
 
-Review the staffing preview and next-shift card on desktop and mobile before committing.
+Review the coordinator workflow, then verify navigation on the next deployment.

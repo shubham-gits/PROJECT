@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { type FormEvent, useId, useState } from "react";
@@ -23,16 +24,19 @@ type ShiftFields = {
 };
 
 type ShiftFormProps = { timeZone: string } & (
-  { programId: string; shift?: never } | { shift: ShiftFields & { id: string }; programId?: never }
+  { programId: string; shift?: never; programs?: never }
+  | { shift: ShiftFields & { id: string }; programId?: never; programs?: never }
+  | { programs: { id: string; name: string }[]; shift?: never; programId?: never }
 );
 
-export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
+export function ShiftForm({ programId, programs, shift, timeZone }: ShiftFormProps) {
   const router = useRouter();
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem>();
   const [notice, setNotice] = useState("");
+  const [createdId, setCreatedId] = useState<string>();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +44,8 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
 
     const form = event.currentTarget;
     const formData = new FormData(form);
+    const selectedProgram = programId ?? String(formData.get("programId") ?? "");
+    if (!shift && !selectedProgram) return;
     const input = {
       date: String(formData.get("date")),
       startTime: String(formData.get("startTime")),
@@ -58,8 +64,9 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
     setBusy(true);
     setProblem(undefined);
     setNotice("");
+    setCreatedId(undefined);
     try {
-      const endpoint = shift ? `/api/shifts/${shift.id}` : `/api/programs/${programId}/shifts`;
+      const endpoint = shift ? `/api/shifts/${shift.id}` : `/api/programs/${selectedProgram}/shifts`;
       const response = await fetch(endpoint, {
         method: shift ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -71,7 +78,11 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
         return;
       }
       if (shift) setOpen(false);
-      else form.reset();
+      else {
+        const { shift: created }: { shift: { id: string } } = await response.json();
+        setCreatedId(created.id);
+        form.reset();
+      }
       setNotice(shift ? "Shift updated." : "Shift created.");
       router.refresh();
     } catch {
@@ -84,6 +95,15 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
   const form = (
     <form method="post" onSubmit={submit} className="mt-4 space-y-4">
       <fieldset disabled={busy} className="grid gap-4 sm:grid-cols-2">
+        {programs && (
+          <label className="block text-sm font-medium text-slate-800 sm:col-span-2">
+            Program
+            <select name="programId" required defaultValue={programs.length === 1 ? programs[0].id : ""} className="form-control mt-1.5">
+              <option value="" disabled>Choose an active program</option>
+              {programs.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </label>
+        )}
         {fields.map(({ name, label, ...input }) => {
           const error = problem?.fields?.[name]?.[0];
           return (
@@ -118,7 +138,12 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
         >
           {busy ? "Saving…" : shift ? "Save changes" : "Create shift"}
         </button>
-        {!shift && <p role="status" className="text-sm font-medium text-emerald-800">{notice}</p>}
+        {!shift && (
+          <p role="status" className="text-sm font-medium text-emerald-800">
+            {notice}
+            {createdId && <Link href={`/shifts/${createdId}`} className="control-focus ml-2 rounded-sm underline underline-offset-4">View shift</Link>}
+          </p>
+        )}
       </div>
     </form>
   );
@@ -150,8 +175,8 @@ export function ShiftForm({ programId, shift, timeZone }: ShiftFormProps) {
   }
 
   return (
-    <section aria-labelledby={`${formId}-title`} className="rounded-2xl border border-slate-200 p-5 sm:p-6">
-      <h3 id={`${formId}-title`} className="text-xl font-semibold tracking-tight">New shift</h3>
+    <section id="new-shift" aria-labelledby={programs ? "create-shift-title" : `${formId}-title`} className="scroll-mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      {!programs && <h3 id={`${formId}-title`} className="text-xl font-semibold tracking-tight">New shift</h3>}
       <p className="mt-1 text-sm text-slate-600">Enter the start time in {timeZone}.</p>
       {form}
     </section>

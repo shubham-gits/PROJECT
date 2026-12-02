@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { requireRole, requireVisibleProgram, visibleProgramIds, type Account } from "./auth/access.ts";
+import { requireRole, type Account } from "./auth/access.ts";
 import { now } from "./clock.ts";
 import { getDb } from "./db.ts";
 import { DomainError } from "./errors.ts";
@@ -37,26 +37,26 @@ export function requireProgramId(input: string): string {
 
 export async function listPrograms(user: Account, input: unknown = {}): Promise<Program[]> {
   const { includeArchived } = validateInput(listFilters, input);
-  const ids = user.role === "volunteer" ? await visibleProgramIds(user) : undefined;
-  if (ids?.length === 0) return [];
-
   const sql = getDb();
-  const scope = ids ? sql`AND id IN ${sql(ids)}` : sql``;
   return sql<Program[]>`
     SELECT ${sql(programColumns)} FROM public.programs
     WHERE (${includeArchived === "true"} OR archived_at IS NULL)
-    ${scope}
+      AND (${user.role === "coordinator"} OR EXISTS (
+        SELECT 1 FROM public.program_members WHERE program_id = programs.id AND user_id = ${user.id}
+      ))
     ORDER BY name, id
   `;
 }
 
 export async function getProgram(user: Account, id: string): Promise<Program> {
   const target = requireProgramId(id);
-  if (user.role === "volunteer") await requireVisibleProgram(user, target);
 
   const sql = getDb();
   const [program] = await sql<Program[]>`
     SELECT ${sql(programColumns)} FROM public.programs WHERE id = ${target}
+      AND (${user.role === "coordinator"} OR EXISTS (
+        SELECT 1 FROM public.program_members WHERE program_id = programs.id AND user_id = ${user.id}
+      ))
   `;
   if (!program) throw new DomainError("NOT_FOUND");
   return program;

@@ -29,14 +29,16 @@ export async function listMembers(actor: Account, id: string): Promise<Member[]>
   requireRole(actor, "coordinator");
   const programId = requireProgramId(id);
   const sql = getDb();
-  await requireExistingProgram(sql, programId);
-  return sql<Member[]>`
+  const rows = await sql<(Member | { user_id: null })[]>`
     SELECT members.user_id, users.name, users.email, members.added_by, members.created_at
-    FROM public.program_members AS members
-    JOIN public.users AS users ON users.id = members.user_id
-    WHERE members.program_id = ${programId}
+    FROM public.programs
+    LEFT JOIN public.program_members AS members ON members.program_id = programs.id
+    LEFT JOIN public.users AS users ON users.id = members.user_id
+    WHERE programs.id = ${programId}
     ORDER BY users.name, members.user_id
   `;
+  if (!rows.length) throw new DomainError("NOT_FOUND");
+  return rows.filter((row): row is Member => row.user_id !== null);
 }
 
 export async function addMember(actor: Account, id: string, input: unknown): Promise<Member> {

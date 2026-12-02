@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { ShiftStatus } from "@/components/shift-status";
+import { ShiftForm } from "@/components/shift-form";
 import { accountDestination } from "@/lib/account-destination";
 import { loginHref } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -15,7 +16,6 @@ import { listProgramShifts } from "@/server/shifts";
 import { DeleteShiftButton } from "./delete-shift-button";
 import { MemberManager } from "./member-manager";
 import { RecurringScheduleForm } from "./recurring-schedule-form";
-import { ShiftForm } from "./shift-form";
 
 export const metadata: Metadata = { title: "Program details | Volunteer Scheduling" };
 
@@ -66,6 +66,7 @@ export default async function ProgramDetailsPage({
 
       {coordinator && (
         <nav aria-label="Program sections" className="mt-6 flex flex-wrap gap-2">
+          {!program.archived_at && <a href="#new-shift" className="action-primary">Create shift</a>}
           <a href="#shifts-title" className="action-secondary">Shifts</a>
           <a href="#schedule-title" className="action-secondary">Schedule</a>
           <a href="#members-title" className="action-secondary">Members</a>
