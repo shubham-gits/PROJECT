@@ -11,7 +11,7 @@ import { listAlerts } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { getDashboard, getVolunteerDashboardShifts } from "@/server/dashboard";
 
-import { DashboardShiftList } from "./dashboard-shift-list";
+import { DashboardShiftList, NextShift } from "./dashboard-shift-list";
 
 export const metadata: Metadata = { title: "Dashboard | Volunteer Scheduling" };
 
@@ -35,6 +35,7 @@ export default async function DashboardPage() {
     coordinator ? undefined : getVolunteerDashboardShifts(user),
   ]);
   const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = dashboard;
+  const [nextShift, ...laterShifts] = personal?.upcoming ?? [];
   const weekFrom = new Date(`${weekStart}T00:00:00Z`);
   const weekThrough = new Date(weekFrom);
   weekThrough.setUTCDate(weekThrough.getUTCDate() + 6);
@@ -76,21 +77,30 @@ export default async function DashboardPage() {
             <Link href="/programs" className="action-primary gap-2"><FolderOpen aria-hidden="true" className="size-4" />Manage programs</Link>
           </header>
         ) : (
-          <header className="rounded-3xl bg-emerald-950 p-6 text-white sm:p-8">
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Volunteer Dashboard</h1>
-            <p className="mt-2 text-base wrap-anywhere text-emerald-50">Welcome, {user.name}.</p>
-            <div className="mt-5 flex flex-wrap gap-2.5">
-              <Link href="/shifts" className="control-focus inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-white">
-                <Search aria-hidden="true" className="size-4" />Find shifts
-              </Link>
-              <Link href="/my-programs" className="control-focus inline-flex min-h-11 items-center rounded-lg border border-emerald-300/50 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-white">My Programs</Link>
+          <header className="grid items-center gap-5 rounded-3xl bg-linear-to-br from-emerald-950 to-emerald-900 p-5 text-white sm:p-8 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] md:gap-7">
+            <div className="min-w-0">
+              <h1 className="text-3xl font-semibold tracking-tight lg:text-5xl">Volunteer Dashboard</h1>
+              <p className="mt-2 text-base wrap-anywhere text-emerald-50">Welcome, {user.name}.</p>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                <Link href="/shifts" className="control-focus inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50 focus-visible:outline-white">
+                  <Search aria-hidden="true" className="size-4" />Find shifts
+                </Link>
+                <Link href="/my-programs" className="control-focus inline-flex min-h-11 items-center rounded-lg border border-emerald-300/50 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-white">My Programs</Link>
+              </div>
             </div>
+            <NextShift shift={nextShift} timeZone={timeZone} />
           </header>
         )}
 
+        {coordinator && (
+          <div className="mt-5">
+            <DashboardShiftList title="Understaffed shifts" id="dashboard-alerts-title" shifts={alerts} timeZone={timeZone} empty="No understaffed shifts in the alert window." mode="alerts" link={{ href: "/alerts", label: "View all alerts" }} />
+          </div>
+        )}
+
         {personal && (
-          <div className="mt-5 grid items-start gap-5 md:grid-cols-2">
-            <DashboardShiftList title="My upcoming shifts" id="upcoming-title" shifts={personal.upcoming} timeZone={timeZone} empty="You have no upcoming shifts booked." mode="upcoming" />
+          <div className={`mt-5 grid items-start gap-5 ${laterShifts.length ? "md:grid-cols-2" : ""}`}>
+            {laterShifts.length > 0 && <DashboardShiftList title="More upcoming shifts" id="upcoming-title" shifts={laterShifts} timeZone={timeZone} empty="No additional upcoming shifts." mode="upcoming" />}
             <DashboardShiftList title="Available shifts in your programs" id="available-title" shifts={personal.available} timeZone={timeZone} empty="There are no upcoming shifts available in your active programs." mode="available" link={{ href: "/shifts", label: "Browse all shifts" }} />
           </div>
         )}
@@ -180,12 +190,6 @@ export default async function DashboardPage() {
             )}
           </section>
         </section>
-
-        {coordinator && (
-          <div className="mt-5">
-            <DashboardShiftList title="Understaffed shifts" id="dashboard-alerts-title" shifts={alerts} timeZone={timeZone} empty="No understaffed shifts in the alert window." mode="alerts" link={{ href: "/alerts", label: "View all alerts" }} />
-          </div>
-        )}
       </main>
     </div>
   );

@@ -384,6 +384,14 @@ Both reviewer accounts signed in on Vercel. The coordinator saw three active pro
 
 The local seed now creates 20 shifts, with six additional slots through day 14. On a fresh disposable database, both roles had alerts on every simulated morning through day 14, and the volunteer had a confirmed signup and an available shift on each of those days. Rerunning the same day's seed preserved the row counts and a manual shift edit. Lint, type checking, 48 tests and the production build passed.
 
+## 73. Bring staffing alerts and the next booked shift to the top
+
+The coordinator dashboard shows up to three understaffed shifts above the weekly totals. The preview covers today through three days ahead and shows each shift’s program, schedule and remaining volunteers needed. Each row opens its shift, and View all alerts opens the full list.
+
+The volunteer dashboard highlights the earliest confirmed shift in the header. Additional bookings appear below it alongside available shifts. A volunteer with no upcoming booking sees an empty state next to the Find shifts action.
+
+Playwright checked both roles at 320, 390, 768 and 1440 px, including alert counts, shift links, empty states and weekly reports. Lint, type checking, the production build and all 48 tests passed on the local setup with disposable PostgreSQL.
+
 ## Next checkpoint
 
-Review both role-specific sign-in forms and dashboard layouts before committing this iteration.
+Review the staffing preview and next-shift card on desktop and mobile before committing.

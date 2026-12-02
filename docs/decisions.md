@@ -201,3 +201,7 @@ A disposable database verified that explicit grants and runtime-only row policie
 The two Stitch references prioritise different work. The coordinator dashboard shows coverage, program management and staffing alerts. The volunteer dashboard starts with personal signups and available shifts, followed by the required weekly reports. The two entry forms share authentication and session cookies. A form’s selected role acts as an expectation that the server checks against the account record. The stored role determines what the dashboard and protected pages can show.
 
 The volunteer lists show the first three upcoming signups and the first three available shifts in active programs where the volunteer is a member. Availability excludes overlapping active signups. Each card links to the shift detail, where the server rechecks signup eligibility when the volunteer acts.
+
+## Decision 36 · Put actionable shifts ahead of weekly reports
+
+The coordinator preview sits above the totals and uses the Alerts page’s existing date window, ordering and dismissal rules. It shows up to three understaffed shifts and links to the full list. The volunteer header features the earliest active booking. The remaining bookings appear below, so each shift appears once in the dashboard’s upcoming schedule.
