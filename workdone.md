@@ -280,6 +280,18 @@ The plan now maps all twelve recorded failure cases and the application safeguar
 
 A disposable database reader with explicit read grants saw zero project rows. The production build still served scoped alerts and dashboards for the seeded accounts. The client asset check used synthetic server credentials. Lint, type checking, all 43 tests, and the production build passed.
 
+## 54. Benchmark shift discovery and dashboard queries
+
+I ran the application SQL against 5,000 shifts and 15,000 signups on disposable PostgreSQL 16.16. The filtered list used the active signup index for 100 matching shifts. The unfiltered list ran that count for 4,500 shifts, and signup history accounted for most of the coordinator dashboard time.
+
+I compared the dashboard’s date filter with a direct join to the eight week buckets. The responses matched for both roles. The week join was slower, so I kept the existing SQL and recorded the measured medians and plan observations in the schema notes.
+
+## 55. Complete Phase 9 with the error-message review
+
+I reviewed the error catalogue, input validation, and form feedback. The messages now explain when to wait before closing a shift or signing in again, how to resolve signup and scheduling conflicts, and why a volunteer with an in-progress signup cannot be removed. The recurring schedule form receives reversed and oversized date-range errors on its end-date field. Shift searches explain the available sort choices and page-size limit.
+
+The production HTTP checks verified the recurring date fields, filter feedback, minimum headcount, and closure message. The integration suite covered the membership and sign-in time boundaries. Lint, type checking, all 43 tests, and the production build passed on the locally seeded PostgreSQL setup.
+
 ## Next checkpoint
 
-Run `EXPLAIN ANALYZE` for shift discovery and dashboard queries against a larger disposable PostgreSQL fixture.
+Start Phase 10 with the blueprint’s release checklist and prepare the hosted app for live verification.

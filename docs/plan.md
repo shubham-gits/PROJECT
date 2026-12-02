@@ -59,6 +59,10 @@
 
 30. Reviewed the blueprint’s recorded failure cases and safeguards against PostgreSQL and the production build. I added a regression for table and view access. The larger query benchmark comes next.
 
+31. Ran query plans for shift discovery and the dashboard on a 5,000-shift PostgreSQL fixture. I compared two signup-history queries and kept the faster date-filtered version. The error-message review comes next.
+
+32. Completed Phase 9 with the error-message review. I clarified the recovery steps for scheduling conflicts and sign-in limits, and verified that the API points to the end-date field when a recurring range is invalid. Deployment comes next.
+
 ## Phase 9 safeguard review
 
 The integration suite ran against disposable PostgreSQL 16.16. The earlier Supabase checks are recorded in the [database decisions](decisions.md#phase-1-database-checks).

@@ -271,7 +271,10 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(secondSignup).toMatchObject({ volunteer_id: second.id, created_by: coordinator.id, status: "active" });
     await expect(createSignup(volunteer, shift.id)).rejects.toMatchObject({ code: "ALREADY_SIGNED_UP" });
     await expect(createSignup(third, shift.id)).rejects.toMatchObject({ code: "SHIFT_FULL", message: expect.stringContaining("2 of 2") });
-    await expect(updateShift(coordinator, shift.id, { requiredHeadcount: 1 })).rejects.toMatchObject({ code: "HEADCOUNT_BELOW_SIGNUPS" });
+    await expect(updateShift(coordinator, shift.id, { requiredHeadcount: 1 })).rejects.toMatchObject({
+      code: "HEADCOUNT_BELOW_SIGNUPS",
+      message: "Enter a headcount of at least 2 to cover the active signups.",
+    });
     expect(await sql`
       SELECT type, from_state, to_state, actor_id, volunteer_id, signup_id
       FROM public.shift_events WHERE shift_id = ${shift.id}
@@ -438,7 +441,10 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     const signup = await createSignup(volunteer, shift.id);
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(endsAt.getTime() - 1) });
     await expect(closeShift(volunteer, shift.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
-    await expect(closeShift(coordinator, shift.id)).rejects.toMatchObject({ code: "TOO_EARLY_TO_CLOSE" });
+    await expect(closeShift(coordinator, shift.id)).rejects.toMatchObject({
+      code: "TOO_EARLY_TO_CLOSE",
+      message: "Wait until the shift ends before closing it.",
+    });
     await expect(closeShift(coordinator, shift.id, { state: "closed" })).rejects.toMatchObject({ code: "VALIDATION" });
     vi.setSystemTime(endsAt);
     expect(await closeShift(coordinator, shift.id)).toMatchObject({ closed_at: endsAt, closed_by: coordinator.id });
@@ -597,9 +603,16 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     });
 
     test("rejects invalid list parameters before querying", async () => {
+      await expect(discoverShifts(coordinator, { sort: "program_name", pageSize: "51" })).rejects.toMatchObject({
+        code: "VALIDATION",
+        fields: {
+          sort: ["Sort by date, start time, or fill state."],
+          pageSize: ["Choose a page size from 1 to 50."],
+        },
+      });
       for (const filters of [
-        { sort: "program_name" }, { order: "up" }, { state: "unknown" }, { page: "0" }, { page: "1e2" },
-        { pageSize: "51" }, { from: "2028-02-30" }, { to: "0000-01-01" },
+        { order: "up" }, { state: "unknown" }, { page: "0" }, { page: "1e2" },
+        { from: "2028-02-30" }, { to: "0000-01-01" },
         { from: "2028-01-03", to: "2028-01-01" }, { programId: "not-a-uuid" }, { includeArchived: "true" },
       ]) {
         await expect(discoverShifts(coordinator, filters)).rejects.toMatchObject({ code: "VALIDATION" });
@@ -681,8 +694,15 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
       const { program_id: programId, id: originalShift } = await addEmptyShift("Schedule rollback", new Date("2027-04-04T10:00:00Z"));
       await expect(generateSchedule(volunteer, programId, pattern)).rejects.toMatchObject({ code: "FORBIDDEN" });
       await expect(generateSchedule(coordinator, randomUUID(), pattern)).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(generateSchedule(coordinator, programId, { ...pattern, to: "2027-04-04" })).rejects.toMatchObject({
+        code: "VALIDATION",
+        fields: { to: ["The end date must be on or after the start date."] },
+      });
+      await expect(generateSchedule(coordinator, programId, { ...pattern, to: "2029-04-05" })).rejects.toMatchObject({
+        code: "VALIDATION",
+        fields: { to: ["Choose a date range of up to 366 days."] },
+      });
       for (const input of [
-        { ...pattern, to: "2027-04-04" }, { ...pattern, to: "2029-04-05" },
         { ...pattern, weekday: 0 }, { ...pattern, holidays: ["2027-04-31"] }, { ...pattern, state: "open" },
       ]) {
         await expect(generateSchedule(coordinator, programId, input)).rejects.toMatchObject({ code: "VALIDATION" });

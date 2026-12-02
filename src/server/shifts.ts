@@ -268,7 +268,7 @@ export async function updateShift(actor: Account, id: string, input: unknown): P
       // Read the count after acquiring the same row lock used by signup and cancellation.
       const before = await readShiftState(sql, shiftId);
       if (requiredHeadcount !== undefined && requiredHeadcount < before.count) {
-        throw new DomainError("HEADCOUNT_BELOW_SIGNUPS", `The required headcount must be at least ${before.count} for the active signups.`);
+        throw new DomainError("HEADCOUNT_BELOW_SIGNUPS", `Enter a headcount of at least ${before.count} to cover the active signups.`);
       }
 
       const startsAt = date !== undefined || startTime !== undefined
@@ -302,7 +302,7 @@ export async function updateShift(actor: Account, id: string, input: unknown): P
   } catch (error) {
     if (error instanceof postgres.PostgresError) {
       if (error.code === "23P01" && error.constraint_name === "no_overlap") {
-        throw new DomainError("OVERLAP", "This time would overlap another shift for a signed-up volunteer.");
+        throw new DomainError("OVERLAP", "A signed-up volunteer has another shift at the new time. Choose a different time.");
       }
       if (error.code === "23505" && error.constraint_name === "shifts_program_start_unique") {
         throw new DomainError("SHIFT_ALREADY_EXISTS");
@@ -324,7 +324,7 @@ export async function deleteShift(actor: Account, id: string, input?: unknown): 
         SELECT 1 FROM public.signups WHERE shift_id = ${shiftId} AND status = 'active' LIMIT 1
       `;
       if (activeSignup) {
-        throw new DomainError("SHIFT_CLOSED", "This closed shift has signups that must be kept.");
+        throw new DomainError("SHIFT_CLOSED", "This closed shift has active signups. Keep the shift to preserve its roster.");
       }
     }
 

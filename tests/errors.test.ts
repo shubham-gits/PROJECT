@@ -18,7 +18,7 @@ test("includes field messages for invalid input", async () => {
   expect(await response.json()).toEqual({
     error: {
       code: "VALIDATION",
-      message: "Some of the information you entered is invalid.",
+      message: "Check the information you entered and try again.",
       fields,
     },
   });
@@ -29,6 +29,6 @@ test("returns a generic response for an unexpected error", async () => {
 
   expect(response.status).toBe(500);
   expect(await response.json()).toEqual({
-    error: { code: "INTERNAL_ERROR", message: "Something went wrong." },
+    error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." },
   });
 });

@@ -371,7 +371,12 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
     `;
     const ongoing = await addSignup(program.id, 0);
     vi.setSystemTime(new Date(start.getTime() + 1_800_000));
-    expect((await remove()).status).toBe(409);
+    const inProgress = await remove();
+    expect(inProgress.status).toBe(409);
+    expect((await inProgress.json()).error).toEqual({
+      code: "MEMBER_HAS_UPCOMING_SIGNUPS",
+      message: "Cancel this volunteer’s upcoming or in-progress signups in this program before removing them.",
+    });
 
     vi.setSystemTime(new Date(start.getTime() + 3_600_000));
     const removed = await remove();

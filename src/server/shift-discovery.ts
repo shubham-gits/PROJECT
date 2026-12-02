@@ -10,16 +10,17 @@ import { calendarDateInput, validateInput } from "./validation.ts";
 type DiscoveryShift = ShiftSummary & { program_id: string; program_name: string };
 
 const decimal = z.string().regex(/^[0-9]+$/, "Enter a whole number.").transform(Number);
+const pageSizeError = "Choose a page size from 1 to 50.";
 const filters = z.strictObject({
   q: z.string().trim().optional(),
   programId: z.uuid("Select a program.").optional(),
-  state: z.enum(["open", "partial", "filled", "closed"]).optional(),
+  state: z.enum(["open", "partial", "filled", "closed"], "Choose an available fill state.").optional(),
   from: calendarDateInput.optional(),
   to: calendarDateInput.optional(),
-  sort: z.enum(["date", "start", "state"]).default("date"),
-  order: z.enum(["asc", "desc"]).default("asc"),
-  page: decimal.pipe(z.int32().min(1)).default(1),
-  pageSize: decimal.pipe(z.int32().min(1).max(50)).default(20),
+  sort: z.enum(["date", "start", "state"], "Sort by date, start time, or fill state.").default("date"),
+  order: z.enum(["asc", "desc"], "Choose ascending or descending order.").default("asc"),
+  page: decimal.pipe(z.int32("Enter a valid page number.").min(1, "Enter a page number of at least 1.")).default(1),
+  pageSize: decimal.pipe(z.int32(pageSizeError).min(1, pageSizeError).max(50, pageSizeError)).default(20),
 }).refine(({ from, to }) => !from || !to || from <= to, {
   path: ["to"], message: "The end date must be on or after the start date.",
 });

@@ -141,7 +141,10 @@ describe.skipIf(!testDatabaseUrl)("Authentication with PostgreSQL", () => {
     vi.setSystemTime(new Date(started.getTime() + 15 * 60 * 1000 - 1));
     const limited = await signIn(loginRequest(address.toUpperCase(), password));
     expect(limited.status).toBe(429);
-    expect((await limited.json()).error.code).toBe("RATE_LIMITED");
+    expect((await limited.json()).error).toEqual({
+      code: "RATE_LIMITED",
+      message: "Too many sign-in attempts. Wait up to 15 minutes and try again.",
+    });
     vi.setSystemTime(new Date(started.getTime() + 15 * 60 * 1000));
     expect((await signIn(loginRequest(address, password))).status).toBe(200);
     const [remaining] = await getDb()`SELECT count(*)::int AS count FROM public.login_attempts WHERE email = ${address}`;

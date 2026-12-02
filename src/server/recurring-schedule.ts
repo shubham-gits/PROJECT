@@ -22,9 +22,13 @@ export async function generateSchedule(actor: Account, id: string, input: unknow
   requireRole(actor, "coordinator");
   const programId = requireProgramId(id);
   const { from, to, weekday, holidays, ...shiftSchedule } = validateInput(scheduleInput, input);
-  if (to < from) throw new DomainError("VALIDATION", "The end date must be on or after the start date.");
+  if (to < from) {
+    throw new DomainError("VALIDATION", undefined, { to: ["The end date must be on or after the start date."] });
+  }
   const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / millisecondsPerDay + 1;
-  if (days > maxDays) throw new DomainError("VALIDATION", `Choose a date range of up to ${maxDays} days.`);
+  if (days > maxDays) {
+    throw new DomainError("VALIDATION", undefined, { to: [`Choose a date range of up to ${maxDays} days.`] });
+  }
 
   const zone = organizationTimeZone();
   return tx(async (sql) => {

@@ -1,5 +1,5 @@
 const errorCatalog = {
-  VALIDATION: { status: 400, message: "Some of the information you entered is invalid." },
+  VALIDATION: { status: 400, message: "Check the information you entered and try again." },
   UNAUTHENTICATED: { status: 401, message: "Sign in to continue." },
   INVALID_CREDENTIALS: { status: 401, message: "The email or password is incorrect." },
   FORBIDDEN: { status: 403, message: "You do not have permission to do that." },
@@ -11,25 +11,31 @@ const errorCatalog = {
   ALREADY_A_MEMBER: { status: 409, message: "This volunteer already belongs to the program." },
   MEMBER_HAS_UPCOMING_SIGNUPS: {
     status: 409,
-    message: "Cancel this volunteer’s upcoming signups in the program before removing them.",
+    message: "Cancel this volunteer’s upcoming or in-progress signups in this program before removing them.",
   },
   EMAIL_IN_USE: { status: 409, message: "That email address is already registered." },
-  SHIFT_ALREADY_EXISTS: { status: 409, message: "This program already has a shift at that start time." },
+  SHIFT_ALREADY_EXISTS: {
+    status: 409,
+    message: "This program already has a shift at that start time. Choose a different date or start time.",
+  },
   SHIFT_FULL: { status: 409, message: "This shift is full." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
-  OVERLAP: { status: 409, message: "This shift overlaps another signup for the same volunteer." },
+  OVERLAP: {
+    status: 409,
+    message: "This shift overlaps another signup for the same volunteer. Choose a shift at a different time.",
+  },
   ALREADY_SIGNED_UP: {
     status: 409,
     message: "The volunteer already has an active signup for this shift.",
   },
-  PROGRAM_ARCHIVED: { status: 409, message: "This program is archived." },
+  PROGRAM_ARCHIVED: { status: 409, message: "This program is archived. New signups are unavailable." },
   ALREADY_CANCELLED: { status: 409, message: "This signup has already been cancelled." },
-  TOO_EARLY_TO_CLOSE: { status: 409, message: "A shift can be closed after it ends." },
+  TOO_EARLY_TO_CLOSE: { status: 409, message: "Wait until the shift ends before closing it." },
   HEADCOUNT_BELOW_SIGNUPS: {
     status: 409,
     message: "The required headcount cannot be below the number of active signups.",
   },
-  RATE_LIMITED: { status: 429, message: "Too many sign-in attempts. Try again later." },
+  RATE_LIMITED: { status: 429, message: "Too many sign-in attempts. Wait up to 15 minutes and try again." },
 } as const;
 
 export type DomainErrorCode = keyof typeof errorCatalog;
@@ -61,7 +67,7 @@ export function errorResponse(error: unknown): Response {
   }
 
   return Response.json(
-    { error: { code: "INTERNAL_ERROR", message: "Something went wrong." } },
+    { error: { code: "INTERNAL_ERROR", message: "Something went wrong. Please try again." } },
     { status: 500 },
   );
 }
