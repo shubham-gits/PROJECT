@@ -1,5 +1,7 @@
 # Playwright exploration and functional audit
 
+This is the pre-redesign baseline. See the [implementation checks](implementation-verification.md) and the [final release review](readme-compliance.md) for later results.
+
 ## Test environment
 
 The public deployment resolved to commit [f00c2ef](https://github.com/shubham-gits/PROJECT/commit/f00c2efd998df1c07b0b2eb138fed9aeb0bb5ae4). Playwright MCP 0.0.86 drove headless Chrome through its navigation, diagnostics, screenshot and scripted browser tools. Full workflow tests used a production build from the same checkout on loopback with six migrations applied to a fresh PostgreSQL 16.16 cluster and the repository's demo seed. Form submissions used synthetic fixtures. Hosted browser checks used signed-out navigation. Hosted PostgreSQL 17.12 was examined with read-only catalog queries.

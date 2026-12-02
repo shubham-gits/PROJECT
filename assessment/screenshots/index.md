@@ -2,6 +2,8 @@
 
 Playwright MCP captured the production build with local synthetic demo data. Each image records the full scrollable page.
 
+These are the pre-redesign captures. The [implementation report](../implementation-verification.md#selected-visual-comparisons) links later visual comparisons.
+
 | Page or variant | Desktop 1440 px | Tablet 768 px | Mobile 390 px |
 | --- | --- | --- | --- |
 | Public landing | [Desktop](public-home-desktop.png) | [Tablet](public-home-tablet.png) | [Mobile](public-home-mobile.png) |

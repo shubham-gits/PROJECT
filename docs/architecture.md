@@ -20,13 +20,21 @@ Role and membership checks run before scoped reads and inside services that muta
 
 1. `POST /api/shifts/:shiftId/signups` checks the request origin, reads the signed session, and loads the account from PostgreSQL. The service validates the request and determines which volunteer the caller can sign up.
 2. The service opens a Read Committed transaction and locks the shift row. It locks the relevant membership and program rows while checking membership, archive status and closure. It checks for an existing active signup and reads the active count from `shift_status` under the shift lock.
-3. If a spot is available, the service inserts the signup. A database trigger copies the shift time window, and PostgreSQL checks it against the volunteer’s other active signups.
+3. For an upcoming shift, the service checks waitlist priority for volunteer signups. If the request is eligible for a spot, the service inserts the signup. A database trigger copies the shift time window, and PostgreSQL checks it against the volunteer’s other active signups.
 4. The service adds a `signup` event and records the old and new fill states when they differ. The API returns 201 after the transaction commits. A failure rolls back the signup and its timeline entries together.
 
 The shift detail page reads the same server-side service as the detail API. Coordinators receive the active roster. Volunteers receive their own signup and the aggregate count after the service checks program membership. The page refreshes after a successful action so it displays the current derived state.
 
+## Calendar export and waitlist
+
+The calendar endpoint checks that the signed-in volunteer owns an active booking in an upcoming shift in an active program. It downloads one iCalendar event using the shift's stored UTC times, program name and location. [iCalendar specification](https://www.rfc-editor.org/rfc/rfc5545)
+
+Waitlist joins and leaves serialize against the shift lock. The volunteer dashboard and shift details show offers using the same eligibility and capacity rules as the signup service. Claiming a spot rechecks the offer and creates a normal signup. The transaction removes the waitlist entry and records the normal signup history. Coordinators retain manual assignment.
+
+The hosted rollout applied [migration 0007](../db/migrations/0007_shift_waitlist.sql) before Vercel deployed the code that queries the new table and view. The migration runner records the applied filename and skips recorded migrations on later runs.
+
 ## Scope decisions
 
 - A single Next.js deployment keeps browser and API actions on the same origin and allows server-rendered pages and API handlers to share the scheduling services.
-- The roster measures scheduled signup hours. Attendance tracking would require a check-in and reconciliation workflow, so it was deferred along with reminders, waitlists and team signups.
+- The roster measures scheduled signup hours. Attendance tracking would require a check-in and reconciliation workflow, so it was deferred along with reminders and team signups.
 - Sessions use signed cookies. Immediate cross-device revocation and a dedicated non-owner hosted database role were left for a separate hardening pass. The assignment prioritised the two-role workflow and the correctness of concurrent scheduling changes.

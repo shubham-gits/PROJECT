@@ -2,6 +2,8 @@
 
 Baseline commit [f00c2ef](https://github.com/shubham-gits/PROJECT/commit/f00c2efd998df1c07b0b2eb138fed9aeb0bb5ae4), verified on Vercel and built locally from the same checkout. The assignment defines ten capabilities for coordinators and volunteers in one organisation.
 
+The [release architecture](../docs/architecture.md) describes the current implementation, including calendar downloads and the waitlist.
+
 ## System map
 
 ~~~mermaid

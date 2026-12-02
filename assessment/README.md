@@ -2,6 +2,8 @@
 
 December 2, 2026 · Volunteer Scheduling · Baseline [f00c2ef](https://github.com/shubham-gits/PROJECT/commit/f00c2efd998df1c07b0b2eb138fed9aeb0bb5ae4)
 
+The reports below describe the initial audit. The release verification and reviewer walkthrough are in the [final compliance audit](readme-compliance.md) and [submission](../SUBMISSION.md).
+
 The ten assignment capabilities are implemented. Chrome coverage using Playwright MCP verified 19 page variants at three viewport sizes and tested workflows for both roles. Fourteen acceptance checks passed. Two additional checks reproduced a JavaScript-disabled sign-in limitation and clarified the behavior of archived program controls. The principal UI priorities are better mobile navigation and access to program actions, preserving the intended destination after sign-in, and deciding how the UI should communicate archive restrictions.
 
 | Deliverable | File |

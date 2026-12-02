@@ -4,6 +4,8 @@ Nov 29, 2026 · @Rajeev
 
 Volunteer Scheduling is a web application where coordinators set up volunteer programs and their shifts, volunteers claim the shifts they can work, and the number of spots still needed is always a live count. It is BUSY Infotech take-home Assignment 18, and this document says what is being built and what counts as finished.
 
+The [submission](SUBMISSION.md) contains the deployed app, reviewer accounts, and final goal checklist.
+
 ## The problem
 
 A community organization runs several ongoing volunteer programs, such as a food pantry, a weekend trail cleanup and a tutoring drive. Today shifts are organised over a group chat and a shared spreadsheet, which causes three failures:

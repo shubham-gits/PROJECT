@@ -85,10 +85,15 @@ The checkpoints below record the order as it happened. References to the next st
 
 41. Extended the roster CSV to keep qualifying signup hours after a volunteer leaves a program. Verified the download from an archived program, a zero-hour current member, and recurring schedule results for a created slot, a holiday, and a duplicate.
 
+42. Added an iCalendar export for confirmed upcoming bookings and a waitlist for filled shifts. The local Playwright walkthrough covered joining, a cancellation, a priority offer, a claim and a calendar download. The final suite passed 51 tests against disposable PostgreSQL.
+
+43. Applied migration `0007_shift_waitlist.sql` to hosted Supabase before deploying the feature build. Refreshed the demo seed and verified the Vercel release `cafd643` with both demo accounts. The reviewer volunteer could download a calendar event and open a filled shift with a waitlist action. [Release evidence](../assessment/readme-compliance.md)
+
 ## Phase 10 deployment settings
 
 - Vercel Functions run in Mumbai (`bom1`), matching the Supabase region (`ap-south-1`). The health and dashboard responses confirmed `bom1` after the redeploy. [Vercel region list](https://vercel.com/docs/regions) · [Vercel request routing](https://vercel.com/blog/life-of-a-vercel-request-navigating-the-edge-network#practical-example)
 - Set `DATABASE_URL`, `SESSION_SECRET`, and `ORG_TIMEZONE` for the production app. Keep `DIRECT_URL` in the local environment for migrations and seed commands. The running app uses the transaction pooler.
+- Run `npm run migrate` against the configured `DIRECT_URL` before deploying code that reads a new table or view. The migration runner records applied filenames and skips them on later runs. Run `npm run seed` against the verified demo database when the reviewer schedule needs refreshing.
 - Verify that the live `/api/health` response reports the deployed Git SHA through `VERCEL_GIT_COMMIT_SHA`. Then sign in as both demo roles and follow the live walkthrough. [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
 
 ### Phase 10 live walkthrough
@@ -156,11 +161,11 @@ The assignment suggests about 12 hours of work. The allocations below describe t
 
 ## Scope decisions
 
-The core ten goals took priority. Reminders, waitlists, attendance tracking and the other stretch ideas were deferred. The dashboard uses a CSS signup chart, and the roster reports scheduled signup hours in three CSV columns.
+The core ten goals took priority. Calendar downloads and a shift waitlist followed after the core workflow and document review. Reminders, attendance tracking and the other stretch ideas were deferred. The dashboard uses a CSS signup chart, and the roster reports scheduled signup hours in three CSV columns.
 
 ## UI/UX blueprint follow-through
 
-The local release pass covers the role-aware interface and all eleven findings from the initial UI audit. The integration suite and browser checks exercised all ten feature areas. Later dashboard links passed locally, and both hosted roles were checked on `3cbf152`.
+The UI release pass covers the role-aware interface and all eleven findings from the initial UI audit. The integration suite and browser checks exercised all ten feature areas. The final hosted check used `cafd643`, with the calendar and roster downloads and a filled shift for the waitlist.
 
 The isolated measurements support keeping the current query structure for the demo. Revisit broad search, exact totals and dashboard history if real program data approaches the larger fixture size. Program shifts, roster and timeline remained complete in the dense mobile check. Measure representative hosted traffic before introducing additional caching or pagination.
 

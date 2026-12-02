@@ -4,6 +4,8 @@ Nov 29, 2026 · @Rajeev
 
 Twelve phases take the project from an empty repository to a submitted, deployed system. They are ordered by dependency, not by calendar: a phase is finished when its done-when is true. "Blueprint section N" points to the technical design, and test numbers refer to the lists in Blueprint sections 11 and 16.
 
+The [completed work plan](docs/plan.md) records the actual build order, the time budget, and deployment evidence.
+
 ## How the plan works
 
 - A phase is finished only when its done-when is true and its tests pass. Do not start the next phase before that.

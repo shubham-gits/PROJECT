@@ -1,6 +1,6 @@
 # UI/UX implementation verification
 
-The review used the local Next.js production build, synthetic data in disposable PostgreSQL 16.16, and Playwright MCP. The live Vercel public health endpoint returned HTTP 200 for `f00c2ef`. It still serves the earlier revision. The new revision needs a hosted check after review and deployment.
+This report records the UI/UX implementation checkpoint with a local Next.js production build, disposable PostgreSQL 16.16, and Playwright MCP. At that checkpoint, the live health endpoint returned commit `f00c2ef`. [Final release verification](readme-compliance.md)
 
 ## Finding status
 
@@ -15,7 +15,7 @@ The review used the local Next.js production build, synthetic data in disposable
 | UX-07 Shift closure | Fixed and verified | Early button disabled with the local close time, open-tab timing, safe initial dialog focus, cancellation and successful closure. The server refused closure when the browser clock was ahead. |
 | UX-08 Route recovery | Fixed and verified | A delayed Dashboard read showed the loading fallback. A controlled timeline read failure exposed retry, which recovered after access returned. Missing and out-of-scope shift requests returned the same neutral HTTP 404. |
 | TECH-01 Native sign-in | Fixed and verified | No-JavaScript sign-in handled invalid credentials and issued the secure application session on success. JSON auth, origin checks and rate limiting passed integration tests. |
-| TECH-02 Favicon | Verified locally | `/favicon.ico` returned HTTP 200 and an image. Deployment verification is pending. |
+| TECH-02 Favicon | Verified locally and on the final release | `/favicon.ico` returned HTTP 200 and an image on the local build and the hosted release `cafd643`. |
 | TECH-03 Vitest format | Fixed and verified | `vitest.config.mts` retained the source alias. The complete suite ran without the configuration-loader warning. |
 
 ## Release checks

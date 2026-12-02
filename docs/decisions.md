@@ -215,3 +215,17 @@ The dashboard and Shifts page link to the coordinator scheduling form. It reuses
 ## Decision 38 · Link each dashboard total to its matching records
 
 The scheduled and Open totals reuse shift discovery with the reporting week's date filters. Signup activity uses the date the signup was made and groups counts by shift. Closure activity uses the date the coordinator closed the shift. The activity pages use the dashboard's role scope, so they explain the counts without showing other volunteers’ personal details.
+
+## Decision 39 · Download a calendar event from a confirmed booking
+
+Volunteers can download an iCalendar event from the next-shift card or their shift details. A file download works with calendar apps that import the standard format and avoids a third-party account connection. The calendar entry is a snapshot of the schedule at download time. The endpoint reads the current booking before exporting the file. [iCalendar specification](https://www.rfc-editor.org/rfc/rfc5545)
+
+## Decision 40 · Give available spots to eligible waitlisted volunteers first
+
+Volunteers opt into the queue on an upcoming full shift. Vacancies give the earliest eligible volunteers priority. Eligibility skips entries without current membership or with an overlapping active booking. A volunteer confirms an offer through the existing signup transaction, which rechecks the queue and capacity under the shift lock. Only a successful claim creates a signup. Coordinators retain manual assignment.
+
+Offers appear in the volunteer dashboard and shift details, and are recalculated when those views load. A spot can move to the next eligible volunteer when the first leaves, becomes ineligible, or books an overlapping shift. Archiving pauses offers, and removing membership clears the volunteer's affected entries.
+
+## Decision 41 · Run the additive migration before the application rollout
+
+The previous deployment can continue using the existing signup tables after the waitlist table and view are added. I applied migration 0007 first and verified the runtime connection could read the view before pushing the application revision. The demo refresh uses stable seed IDs to preserve existing fixture rows on reruns.

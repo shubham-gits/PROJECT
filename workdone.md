@@ -420,6 +420,22 @@ The strengthened PostgreSQL tests reproduced the missing rows on the previous qu
 
 The live coordinator download worked from the Members section, below the schedule and shift list. The link now sits by the program name. Playwright checked visibility at 320, 390 and 1440 px, downloaded the roster from active and archived programs, and verified that volunteers cannot access the export.
 
+## 79. Finish the AI prompt log
+
+The prompt log records selected requests in chronological order. It includes the short build directions and follow-ups, the full scope of the browser audit, the choices made during UI and deployment work, and the corrections verified after testing. Technical outcomes link to the implementation, tests, or work log where they were recorded.
+
+## 80. Add calendar downloads and a shift waitlist
+
+Volunteers can download an `.ics` event for their own upcoming booking from Dashboard or Shift details. They can join a full shift's waitlist and claim an eligible opening from their dashboard. A claim uses the normal signup transaction, and coordinator assignment remains available.
+
+All 51 tests passed with disposable PostgreSQL, including calendar access and time encoding, waitlist order, conflicts, member removal, stale claims and row-level security. Playwright downloaded the calendar file and verified the two-volunteer journey from joining the queue to cancellation, offer, claim, and leave. Lint, type checking and the production build passed.
+
+## 81. Release the calendar and waitlist and finalise the submission docs
+
+Hosted migration 0007 was applied before deploying the feature build. The runtime connection verified the waitlist table's row-level security and read the priority view. The synthetic fixtures were refreshed through December 17, including the filled Pantry packing team shift for the reviewer volunteer.
+
+On Vercel commit `cafd643`, Playwright verified both demo sign-ins, the calendar and roster downloads, and the filled shift’s waitlist entry point. The final local production build, lint, type checking and 51 tests passed. The submission, five supporting docs, planning documents and assessment index were checked against the release.
+
 ## Next checkpoint
 
-Review the submission, finish the prompt log, and refresh the hosted demo fixtures.
+Review the submission links and walkthrough before sending it.

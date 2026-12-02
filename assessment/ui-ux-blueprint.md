@@ -2,6 +2,8 @@
 
 This is an implementation brief for the existing volunteer scheduling workflows. It follows the [assignment requirements](../README.md), [verified browser behavior](functional-audit.md), and [findings](findings.md). Treat role, archive, closure, signup, and time-zone rules as acceptance criteria for the new UI.
 
+The [implementation verification](implementation-verification.md) records the completed UI checks. The [final compliance audit](readme-compliance.md) covers the deployed reviewer experience.
+
 ## Navigation and screen hierarchy
 
 | Entry | Primary destinations | Rules for the next UI |

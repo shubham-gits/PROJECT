@@ -6,6 +6,8 @@ Stack: Next.js (TypeScript) + Supabase Postgres + Vercel. PostgreSQL enforces th
 
 Companion documents: **Project Info** says what is being built and what counts as finished, and **Work Plan** gives the ordered steps to build it. This document is the technical design.
 
+For the released implementation, see [architecture](docs/architecture.md), [schema](docs/schema.md), and the [verification report](assessment/readme-compliance.md).
+
 ## 1. Goal map
 
 Each of the ten goals has one place where its rule is enforced and one test that proves it.

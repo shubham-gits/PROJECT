@@ -1,6 +1,6 @@
 # Findings and development priorities
 
-The findings distinguish observed defects, verified limitations, product questions and risks from source review. The [execution report](functional-audit.md) defines the test boundaries.
+These findings describe the baseline app. The [execution report](functional-audit.md) defines the test boundaries, and [implementation verification](implementation-verification.md) records the outcomes of the fixes.
 
 ## Verified findings
 

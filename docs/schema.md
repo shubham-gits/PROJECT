@@ -11,20 +11,21 @@ I built the database in numbered migrations. The migration runner applies them i
 | `program_members` | `program_id`, `user_id`, and `added_by` UUID, `created_at` `timestamptz`. The primary key is `(program_id, user_id)`. |
 | `shifts` | `id`, `program_id`, `created_by`, and `closed_by` UUID, `location` text, `duration_minutes` and `required_headcount` integer, `starts_at`, `ends_at`, `closed_at`, `deleted_at`, `created_at`, and `updated_at` `timestamptz`. |
 | `signups` | `id`, `shift_id`, `volunteer_id`, `created_by`, and `cancelled_by` UUID, `status` text, `during` `tstzrange`, `cancelled_at` and `created_at` `timestamptz`. |
+| `shift_waitlist` | Identity `id` bigint, `shift_id` and `volunteer_id` UUID, and `created_at` `timestamptz`. A unique constraint permits one entry per shift and volunteer. |
 | `shift_events` | `id`, `shift_id`, `actor_id`, `volunteer_id`, and `signup_id` UUID, `type`, `from_state`, `to_state`, and `note` text, `created_at` `timestamptz`. |
 | `alert_dismissals` | `shift_id` UUID primary key, `dismissed_by` UUID, `dismissed_at` `timestamptz`. |
 | `login_attempts` | `email` `citext` primary key, `window_started_at` `timestamptz`, `failures` integer. |
 | `schema_migrations` | `filename` text primary key and `applied_at` `timestamptz`. |
 
-A program has many shifts. A shift has many signups and timeline events, and at most one alert dismissal. `program_members` joins users and programs many to many. Signups preserve which volunteer joined and who acted. Timeline events always have an actor and can reference a volunteer or signup. Foreign keys restrict parent deletion to preserve history.
+A program has many shifts. A shift has many signups, waitlist entries and timeline events, and at most one alert dismissal. `program_members` joins users and programs many to many. Signups preserve which volunteer joined and who acted. Timeline events always have an actor and can reference a volunteer or signup. Signup and event foreign keys restrict parent deletion to preserve history. Waitlist entries cascade when their shift or user is physically deleted.
 
 ## Where rules are enforced
 
 - I used database constraints for unique case-insensitive emails, valid roles and signup statuses, positive shift durations and headcounts, and matching shift end times.
 - A partial unique index protects active shift slots. A separate partial unique index allows one active signup per volunteer and shift. A GiST exclusion constraint prevents that volunteer's active signups from overlapping across programs.
 - Triggers protect the timeline from edits, deletions, and truncation. `state_changed` events carry both states. The other event types leave the state fields empty.
-- Row-level security is enabled on every project table. The `shift_status` view applies the caller's permissions. I verified that Supabase's API roles could neither read project rows nor insert data while the app connection could read and write.
-- The application handles identity, role and membership checks, signup capacity, and lifecycle rules. Signup will lock the shift and re-read the active count inside the transaction. Lifecycle writes will record timeline events in the same transaction as the change.
+- Row-level security is enabled on every project table. The `shift_status` and `shift_waitlist_priority` views use the caller's permissions. Initial Supabase verification checked the database API roles against application tables. The release check confirmed the new queue table's row-level security and the priority view's caller-security setting.
+- The application checks identity, role, membership, capacity, and shift lifecycle rules. Signup locks the shift and re-reads the active count inside the transaction. Lifecycle writes record history in the same transaction as each change.
 
 Sign-in attempts are keyed by email and can exist before an account exists. PostgreSQL serializes attempts for the same address. The app resets the counter on successful sign-in or when a new 15-minute window starts.
 
@@ -33,6 +34,8 @@ Sign-in attempts are keyed by email and can exist before an account exists. Post
 `signups.during` copies the shift window as `[start, end)` so PostgreSQL can compare ranges in the exclusion constraint. The half-open window allows back-to-back shifts. Triggers recalculate active signup windows when a shift moves and keep cancelled windows for history.
 
 `shift_status` derives Open, Partially Filled, and Filled from each shift's active signup count. The view reports Closed from `closed_at` and hides soft-deleted shifts. Its indexed `LATERAL` count kept the program-filtered benchmark to 100 signup rows for 100 matching shifts.
+
+`shift_waitlist_priority` ranks eligible volunteers by entry ID. It checks current membership and active signup overlaps. The application compares the rank with the number of openings on an upcoming shift. It evaluates that rule under the shift lock when a volunteer claims an offer.
 
 ## At 100× the data
 

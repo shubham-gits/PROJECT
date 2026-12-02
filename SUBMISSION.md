@@ -9,9 +9,16 @@ Volunteer Scheduling is a web app for coordinating volunteer programs, shifts an
 
 ## Notes for the reviewer
 
-Choose the sign-in button for the role you want to review. Coordinators can create a shift from Dashboard or open Programs to try recurring scheduling and roster export. Volunteers can open My Programs or Find shifts to see their program scope and manage their own signups.
+Choose the sign-in button for the role you want to review. Coordinators can create a shift from Dashboard. Open **Programs → Riverside Food Pantry** for recurring scheduling and **Download roster CSV**. Volunteers can open **My Programs** or **Find shifts** to see their program scope and manage their own signups.
 
-The demo uses Asia/Kolkata for schedules and reporting. Both demo accounts were verified on December 3, 2026 on deployed commit `3cbf152`. The latest upcoming demo shift in that check was December 5. Vercel and Supabase serve the live demo. [Deployment health](https://busyproject-neon.vercel.app/api/health)
+Both roles were verified on the December 3, 2026 release, `cafd643`. The reviewer volunteer had 17 upcoming shifts across their programs, with the sample schedule running through December 17 in Asia/Kolkata. [Deployment health](https://busyproject-neon.vercel.app/api/health)
+
+### Calendar and waitlist
+
+- Sign in as a volunteer and open **Dashboard → Next shift → Add to calendar** to download a calendar event for a confirmed booking.
+- In **Find shifts**, search for **Pantry packing team**. The filled demo shift has a **Join waitlist** action. When a spot opens, the earliest eligible volunteer sees **Claim spot** on the dashboard.
+
+Playwright verified both live demo accounts, the calendar and roster downloads, and the waitlist entry point. The two-volunteer queue, cancellation, and claim walkthrough ran against the local production build and disposable PostgreSQL. [Verification report](assessment/readme-compliance.md)
 
 ## Demo credentials
 
@@ -39,12 +46,12 @@ The demo uses Asia/Kolkata for schedules and reporting. Both demo accounts were 
 | 4 | Shift lifecycle | Done | Fill state follows signup count. The server rejects overbooking, cross-program overlap and changes to the closed roster. |
 | 5 | Membership | Done | Coordinators manage memberships. Volunteers can see their programs and sign up in their own scope. |
 | 6 | Finding shifts | Done | Server-side text search, filters, sorting and pagination with an exact match count. |
-| 7 | Recurring schedule and roster | Done | Recurring generation reports created shifts, holiday skips and duplicates. The CSV includes current members and former volunteers with qualifying signup hours, including hours on Closed shifts. Verified locally after the deployed revision above. |
+| 7 | Recurring schedule and roster | Done | Recurring generation reports created shifts, holiday skips and duplicates. The CSV includes current members and former volunteers with qualifying signup hours, including hours on Closed shifts. |
 | 8 | Dashboard | Done | Weekly shift, signup and closure totals, fill-state and program breakdowns, and eight weekly signup values. |
 | 9 | Immutable history | Done | The timeline records actions and their actors. Database triggers protect rows from edit, deletion and truncation. |
 | 10 | Understaffed alerts | Done | Role-scoped alerts and a navigation badge. A dismissed shift reappears when a cancellation takes it from Filled to understaffed within the alert window. |
 
-[Detailed verification and remaining gaps](assessment/readme-compliance.md)
+[Detailed verification and submission checklist](assessment/readme-compliance.md)
 
 ## How much time did you actually spend?
 
@@ -52,7 +59,7 @@ I did not log actual elapsed time. The work was split into six planned sessions 
 
 ## What would you do next, with another 12 hours?
 
-First, refresh the hosted demo fixtures and run the reviewer walkthrough on the release commit. With the remaining time, test a narrower database role in a preview environment and measure the slowest hosted journeys before adding caching or pagination.
+I would test a narrower database role in a preview environment and measure the slowest hosted journeys before adding caching or pagination. I would also measure how often waitlist offers go unclaimed before deciding whether time limits or reminders would improve coverage.
 
 ## What are you least happy with in this codebase, and why?
 
