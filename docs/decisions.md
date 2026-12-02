@@ -150,6 +150,8 @@ Demo programs have stable IDs. Each shift ID includes its program, local date, a
 
 A password supplied through `SEED_VOLUNTEER_PASSWORD` enables the full demo dataset. The seed creates missing accounts and preserves existing password hashes. The rest of the data is written in the same transaction, so a failure rolls back the batch.
 
+The reviewer schedule adds six slots through day 14. These leave confirmed work, available spots, and shifts entering the three-day alert window as the original slots pass.
+
 ## Decision 25 · Keep the dashboard signup date filter
 
 I compared the existing local date filter with a query that joins signup rows directly to the eight calendar weeks. Both produced identical responses for coordinators and volunteers. Alternating the two queries on the same 5,000-shift fixture gave medians of 38.0 and 41.7 ms for coordinators, and 10.6 and 31.0 ms for volunteers. I kept the date filter because it was faster in both comparisons. The [benchmark notes](schema.md) record where the current query spends its work.
@@ -193,3 +195,9 @@ The detail page shows the earliest close time in the organisation time zone. An 
 ## Decision 34 · Keep infrastructure changes separate from the UI release
 
 A disposable database verified that explicit grants and runtime-only row policies support normal application operations without schema ownership or RLS bypass. A hosted rollout needs its own migration and permission review. Signed sessions still expire after seven days and sign-out removes the current browser cookie. The proposed 30-day login-attempt retention period leaves the 15-minute failure window intact. A scheduled cleanup and per-session revocation would require separate implementation and verification.
+
+## Decision 35 · Give each role its own sign-in and dashboard view
+
+The two Stitch references prioritise different work. The coordinator dashboard shows coverage, program management and staffing alerts. The volunteer dashboard starts with personal signups and available shifts, followed by the required weekly reports. The two entry forms share authentication and session cookies. A form’s selected role acts as an expectation that the server checks against the account record. The stored role determines what the dashboard and protected pages can show.
+
+The volunteer lists show the first three upcoming signups and the first three available shifts in active programs where the volunteer is a member. Availability excludes overlapping active signups. Each card links to the shift detail, where the server rechecks signup eligibility when the volunteer acts.

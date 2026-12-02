@@ -372,6 +372,18 @@ Dashboard, Alerts and My Programs have loading feedback. A route error can be re
 
 All 46 Vitest tests passed on disposable PostgreSQL 16.16, including regression tests for native login and both archived scheduling paths. Playwright MCP passed 16 end-to-end workflows and captured 57 route screenshots at 390, 768 and 1440 px. Additional checks covered 320 px, stale capacity and archive updates, a stale alert, a delayed database read and recovery from a controlled database error. The live Vercel health check reported the prior commit `f00c2ef`. [Verification evidence](assessment/implementation-verification.md)
 
+## 71. Add role-specific sign-in and dashboard layouts
+
+The landing page has separate coordinator and volunteer sign-in buttons. Each form uses the same account service, and the server checks the stored role before issuing a session for a selected entry point. The coordinator dashboard puts weekly reporting alongside a program management link and a short staffing alert list. The volunteer dashboard prioritises upcoming signups and suitable shifts in the volunteer’s active programs. Both views retain the weekly totals, the eight-week chart and the state and program breakdowns.
+
+Playwright verified the two entry points, rejection of a mismatched role, native sign-in with a protected return path, and both layouts at 320, 390, 768 and 1440 px. A local signup moved a shift into My upcoming shifts, and cancellation returned it to the available list. The empty volunteer view, lint, type checking, all 48 tests on disposable PostgreSQL and the production build passed.
+
+## 72. Extend the demo seed through the reviewer window
+
+Both reviewer accounts signed in on Vercel. The coordinator saw three active programs, all four shift states, four alerts and a roster CSV. The volunteer saw two active programs, two upcoming signups and three alerts. The last upcoming live shift was on December 5.
+
+The local seed now creates 20 shifts, with six additional slots through day 14. On a fresh disposable database, both roles had alerts on every simulated morning through day 14, and the volunteer had a confirmed signup and an available shift on each of those days. Rerunning the same day's seed preserved the row counts and a manual shift edit. Lint, type checking, 48 tests and the production build passed.
+
 ## Next checkpoint
 
-Review the implementation and verification evidence. The live release gate requires deploying the reviewed revision and verifying its commit.
+Review both role-specific sign-in forms and dashboard layouts before committing this iteration.
