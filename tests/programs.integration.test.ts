@@ -320,6 +320,7 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
       `"'+Asha","${plus.email}",0.00`,
       `"'-Anil","${minus.email}",0.00`,
       `"'  @Maya","${at.email}",0.00`,
+      `"Former member","${former.email}",1.02`,
     ].sort());
 
     const empty = await createFixtureProgram("roster-empty");
@@ -392,6 +393,9 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
       { id: ongoing, status: "active" },
       { id: forthcoming, status: "cancelled" },
     ]));
+    const csv = await roster(request(`/api/programs/${program.id}/roster.csv`, coordinator), params);
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).toBe(`Name,Email,Total hours\r\n"volunteer","${volunteerEmail}",2.00\r\n`);
   });
 
   test("rechecks signups after waiting for the membership row lock", async () => {
