@@ -2,6 +2,7 @@ import { HandHeart } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { getActivityAlerts } from "@/server/activity-alerts";
 import { countAlerts, getAlertPreview } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
 
@@ -9,8 +10,12 @@ import { SiteNavigation } from "./site-navigation";
 
 async function AccountNavigation() {
   const user = await getCurrentUser();
-  const alertCount = !user ? 0 : user.role === "coordinator" ? (await getAlertPreview(user)).total : await countAlerts(user);
-  return <SiteNavigation account={user && { name: user.name, role: user.role }} alertCount={alertCount} />;
+  if (!user) return <SiteNavigation alertCount={0} />;
+  const [staffing, activity] = await Promise.all([
+    user.role === "coordinator" ? getAlertPreview(user).then(preview => preview.total) : countAlerts(user),
+    getActivityAlerts(user),
+  ]);
+  return <SiteNavigation account={{ name: user.name, role: user.role }} alertCount={staffing + activity.unread + activity.offers.length} />;
 }
 
 export function SiteHeader() {

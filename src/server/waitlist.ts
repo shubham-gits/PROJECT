@@ -51,10 +51,8 @@ export async function readWaitlistAvailability(
   return availability;
 }
 
-export async function getVolunteerWaitlist(actor: Account) {
-  requireRole(actor, "volunteer");
-  const sql = getDb();
-  return sql<WaitlistedShift[]>`
+export function volunteerWaitlistQuery(sql: postgres.Sql, volunteerId: string, reference: Date) {
+  return sql`
     SELECT shifts.id, programs.name AS program_name, shifts.location, shifts.starts_at, shifts.ends_at,
       coalesce(priority.position <= shifts.required_headcount - shifts.signup_count, false) AS offered
     FROM public.shift_waitlist AS entries
@@ -63,9 +61,17 @@ export async function getVolunteerWaitlist(actor: Account) {
     JOIN public.program_members AS members ON members.program_id = shifts.program_id AND members.user_id = entries.volunteer_id
     LEFT JOIN public.shift_waitlist_priority AS priority
       ON priority.shift_id = shifts.id AND priority.volunteer_id = entries.volunteer_id
-    WHERE entries.volunteer_id = ${actor.id} AND shifts.starts_at > ${now()}
+    WHERE entries.volunteer_id = ${volunteerId} AND shifts.starts_at > ${reference}
       AND shifts.state <> 'closed' AND programs.archived_at IS NULL
-    ORDER BY offered DESC, shifts.starts_at, shifts.id
+  `;
+}
+
+export async function getVolunteerWaitlist(actor: Account) {
+  requireRole(actor, "volunteer");
+  const sql = getDb();
+  return sql<WaitlistedShift[]>`
+    ${volunteerWaitlistQuery(sql, actor.id, now())}
+    ORDER BY offered DESC, starts_at, id
   `;
 }
 

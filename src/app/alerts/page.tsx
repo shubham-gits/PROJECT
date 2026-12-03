@@ -1,20 +1,38 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RefreshAt } from "@/components/refresh-at";
-import { loginHref } from "@/lib/login-destination";
+import { loginHref, pagePath } from "@/lib/login-destination";
 
 import { listAlerts } from "@/server/alerts";
+import type { Account } from "@/server/auth/access";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { now, organizationTimeZone } from "@/server/clock";
 
+import { ActivityAlerts } from "./activity-alerts";
 import { AlertList } from "./alert-list";
 
 export const metadata: Metadata = { title: "Alerts | Volunteer Scheduling" };
 
-export default async function AlertsPage() {
+export default async function AlertsPage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
+  const { view } = await searchParams;
   const user = await getCurrentUser();
-  if (!user) redirect(loginHref("/alerts"));
+  if (!user) redirect(loginHref(pagePath("/alerts", { view })));
+  const staffing = view === "staffing";
 
+  return (
+    <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 sm:py-10">
+      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Alerts</h1>
+      <nav aria-label="Alert views" className="my-5 flex flex-wrap gap-2">
+        <Link href="/alerts" aria-current={staffing ? undefined : "page"} className={staffing ? "action-secondary" : "action-primary"}>Activity</Link>
+        <Link href="/alerts?view=staffing" aria-current={staffing ? "page" : undefined} className={staffing ? "action-primary" : "action-secondary"}>Staffing</Link>
+      </nav>
+      {staffing ? <StaffingAlerts user={user} /> : <ActivityAlerts user={user} />}
+    </main>
+  );
+}
+
+async function StaffingAlerts({ user }: { user: Account }) {
   const timeZone = organizationTimeZone();
   const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone });
   const localDate = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "numeric", day: "numeric", timeZone });
@@ -37,15 +55,12 @@ export default async function AlertsPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 sm:py-10">
+    <>
       <RefreshAt reference={reference} deadlines={alerts.map(shift => shift.ends_at)} />
-      <header>
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Alerts</h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          Upcoming and in-progress shifts that need volunteers, from today through three days ahead in {timeZone}.
-        </p>
-      </header>
+      <p className="text-sm leading-relaxed text-slate-600">
+        Upcoming and in-progress shifts that need volunteers, from today through three days ahead in {timeZone}.
+      </p>
       <AlertList items={items} coordinator={user.role === "coordinator"} />
-    </main>
+    </>
   );
 }

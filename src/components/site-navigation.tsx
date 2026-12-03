@@ -49,7 +49,7 @@ function AlertsLink({ pathname, count, compact }: { pathname: string; count: num
     <Link
       href="/alerts"
       aria-current={current ? "page" : undefined}
-      aria-label={`Alerts, ${count} understaffed ${count === 1 ? "shift" : "shifts"}`}
+      aria-label={`Alerts, ${count} active or unread ${count === 1 ? "alert" : "alerts"}`}
       className={cn(linkClass, focus, current && activeClass, compact && "border border-slate-200")}
     >
       {compact ? <Bell aria-hidden="true" className="size-4" /> : "Alerts"}

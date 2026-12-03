@@ -7,17 +7,19 @@ import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { POST as postAlertDismissal } from "@/app/api/alerts/[shiftId]/dismiss/route";
+import { POST as postAlertsRead } from "@/app/api/alerts/read/route";
 import { GET as getAlerts } from "@/app/api/alerts/route";
 import { GET as getDashboard } from "@/app/api/dashboard/route";
 import { GET as getShiftCalendar } from "@/app/api/shifts/[shiftId]/calendar/route";
 import { DELETE as deleteWaitlist, POST as postWaitlist } from "@/app/api/shifts/[shiftId]/waitlist/route";
+import { getActivityAlerts } from "@/server/activity-alerts";
 import { countAlerts } from "@/server/alerts";
 import type { Account } from "@/server/auth/access";
 import { getDashboardActivity, getVolunteerDashboardShifts } from "@/server/dashboard";
 import { setSession } from "@/server/auth/session";
 import { connectDatabase, getDb } from "@/server/db";
-import { removeMember } from "@/server/memberships";
-import { setProgramArchived } from "@/server/programs";
+import { addMember, removeMember, requestProgramMembership, reviewProgramJoinRequest } from "@/server/memberships";
+import { createProgram, setProgramArchived } from "@/server/programs";
 import { generateSchedule } from "@/server/recurring-schedule";
 import { discoverShifts } from "@/server/shift-discovery";
 import { addShiftNote, closeShift, createShift, deleteShift, getShiftDetails, updateShift } from "@/server/shifts";
@@ -835,6 +837,56 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await (await getAlerts(await sessionRequest("/api/alerts", volunteer))).json()).toEqual({ items: [
       expect.objectContaining({ id: shift.id, state: "open" }),
     ] });
+  });
+
+  test("shows activity to the right roles and keeps a waitlist opening until the volunteer claims it", async () => {
+    const started = new Date("2041-07-01T10:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: started });
+    const applied = await addVolunteer("activity-applicant");
+    const booked = await addVolunteer("activity-booked");
+    const outsider = await addVolunteer("activity-outsider");
+    const program = await createProgram(coordinator, { name: "Activity Garden", description: "Fixture" });
+    const archived = await createProgram(coordinator, { name: "Archived activity", description: "Fixture" });
+    await setProgramArchived(coordinator, archived.id, true);
+    await requestProgramMembership(applied, program.id);
+    await reviewProgramJoinRequest(coordinator, program.id, { volunteerId: applied.id, decision: "approve" });
+    await addMember(coordinator, program.id, { email: booked.email });
+    const shift = await addProgramShift(program.id, new Date("2041-07-02T10:00:00Z"));
+    const signup = await createSignup(booked, shift.id);
+    await joinWaitlist(applied, shift.id);
+
+    expect((await getActivityAlerts(coordinator)).items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "program_created", program_id: program.id }),
+      expect.objectContaining({ kind: "program_joined", program_id: program.id, volunteer_name: applied.name }),
+      expect.objectContaining({ kind: "shift_signup", shift_id: shift.id, volunteer_name: booked.name }),
+    ]));
+    const applicant = await getActivityAlerts(applied);
+    expect(applicant.items.map(item => item.kind)).toEqual(["program_created", "program_joined"]);
+    expect(applicant.unread).toBe(2);
+    expect(applicant.offers).toEqual([]);
+    expect((await getActivityAlerts(outsider)).items).toMatchObject([{ kind: "program_created", program_id: program.id }]);
+
+    await cancelSignup(booked, signup.id);
+    expect((await getActivityAlerts(applied)).offers).toMatchObject([{ id: shift.id }]);
+    expect((await getActivityAlerts(booked)).offers).toEqual([]);
+    const path = "/api/alerts/read";
+    const read = {
+      method: "POST", headers: { Origin: alertOrigin, "Content-Type": "application/json" },
+      body: JSON.stringify({ through: applicant.through }),
+    };
+    expect((await postAlertsRead(await sessionRequest(path, undefined, read))).status).toBe(401);
+    expect((await postAlertsRead(await sessionRequest(path, applied, read))).status).toBe(204);
+    expect((await getActivityAlerts(applied)).unread).toBe(0);
+    expect((await getActivityAlerts(applied)).offers).toMatchObject([{ id: shift.id }]);
+    expect((await getActivityAlerts(booked)).unread).toBe(3);
+
+    vi.setSystemTime(new Date(started.getTime() + 1000));
+    await createSignup(applied, shift.id, { claimWaitlist: true });
+    expect((await postAlertsRead(await sessionRequest(path, applied, read))).status).toBe(204);
+    const claimed = await getActivityAlerts(applied);
+    expect(claimed.unread).toBe(1);
+    expect(claimed.offers).toEqual([]);
+    expect(claimed.items[0]).toMatchObject({ kind: "shift_signup", shift_id: shift.id, unread: true });
   });
 
   test("moves a shift to Past at its exact end and excludes it from open totals, upcoming shifts and alerts", async () => {

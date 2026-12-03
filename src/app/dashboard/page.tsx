@@ -109,7 +109,7 @@ export default async function DashboardPage() {
 
         {coordinator && (
           <div className="mt-5">
-            <DashboardShiftList title="Understaffed shifts" id="dashboard-alerts-title" shifts={alerts} timeZone={timeZone} empty="No understaffed shifts in the alert window." mode="alerts" link={{ href: "/alerts", label: "View all alerts" }} />
+            <DashboardShiftList title="Understaffed shifts" id="dashboard-alerts-title" shifts={alerts} timeZone={timeZone} empty="No understaffed shifts in the alert window." mode="alerts" link={{ href: "/alerts?view=staffing", label: "View all alerts" }} />
           </div>
         )}
 
