@@ -4,11 +4,13 @@ import Form from "next/form";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { NavigationPending } from "@/components/navigation-pending";
+import { RefreshAt } from "@/components/refresh-at";
 import { ShiftStatus } from "@/components/shift-status";
 import { loginHref, pagePath } from "@/lib/login-destination";
 import { shiftLabels } from "@/lib/shift-state";
 import { getCurrentUser } from "@/server/auth/current-user";
-import { organizationTimeZone } from "@/server/clock";
+import { now, organizationTimeZone } from "@/server/clock";
 import { DomainError } from "@/server/errors";
 import { listPrograms } from "@/server/programs";
 import { discoverShifts } from "@/server/shift-discovery";
@@ -17,10 +19,15 @@ export const metadata: Metadata = { title: "Shifts | Volunteer Scheduling" };
 
 const path = "/shifts";
 const field = "form-control mt-1.5";
+const periods = [
+  { value: "current", label: "Current & upcoming" },
+  { value: "past", label: "Past shifts" },
+  { value: "all", label: "All shifts" },
+] as const;
 const sortOptions = [
   { value: "date", label: "Date" },
   { value: "start", label: "Start time" },
-  { value: "state", label: "Fill state" },
+  { value: "state", label: "Status" },
 ] as const;
 const orderOptions = [
   { value: "asc", label: "Ascending" },
@@ -38,9 +45,12 @@ export default async function ShiftsPage({
   for (const name of ["programId", "state", "from", "to"]) {
     if (filters[name] === "") delete filters[name];
   }
+  const explicitPeriod = filters.period !== undefined;
+  filters.period ??= filters.state === "closed" || filters.state === "past" || filters.from || filters.to ? "all" : "current";
+  const reference = now();
   const [programs, query] = await Promise.all([
     listPrograms(user, { includeArchived: "true" }),
-    discoverShifts(user, filters).then((result) => ({ result })).catch((error: unknown) => {
+    discoverShifts(user, filters, reference).then((result) => ({ result })).catch((error: unknown) => {
       if (error instanceof DomainError && error.code === "NOT_FOUND") notFound();
       if (error instanceof DomainError && error.code === "VALIDATION") {
         return { error: Object.values(error.fields ?? {}).flat()[0] ?? error.message };
@@ -50,11 +60,14 @@ export default async function ShiftsPage({
   ]);
 
   const value = (name: string) => typeof filters[name] === "string" ? filters[name] : undefined;
-  const pageHref = (page: number) => {
+  const period = value("period") ?? "current";
+  const pageHref = (page: number, nextPeriod = period) => {
     const params = new URLSearchParams();
     for (const [key, setting] of Object.entries(filters)) {
-      if (typeof setting === "string" && setting && key !== "page") params.set(key, setting);
+      if (typeof setting === "string" && setting && key !== "page" && key !== "period") params.set(key, setting);
     }
+    if (explicitPeriod || nextPeriod !== period) params.set("period", nextPeriod);
+    if (nextPeriod !== period) params.delete("state");
     if (page > 1) params.set("page", String(page));
     return params.size ? `${path}?${params}` : path;
   };
@@ -70,7 +83,12 @@ export default async function ShiftsPage({
   const sort = value("sort") ?? "date";
   const order = value("order") ?? "asc";
   const program = programs.find(({ id }) => id === programId);
-  const state = Object.entries(shiftLabels).find(([key]) => key === value("state"))?.[1];
+  const statuses = Object.entries(shiftLabels);
+  const state = statuses.find(([key]) => key === value("state"))?.[1];
+  const statusOptions = statuses.filter(([key]) => {
+    const historical = key === "past" || key === "closed";
+    return period === "past" ? historical : period === "all" || !historical;
+  });
   const sortLabel = sortOptions.find(option => option.value === sort)?.label.toLowerCase();
   const appliedFilters = [
     { name: "program", label: program && (program.archived_at ? `${program.name} (archived)` : program.name) },
@@ -96,8 +114,18 @@ export default async function ShiftsPage({
         )}
       </header>
 
+      <nav aria-label="Shift period" className="mb-4 flex flex-wrap gap-2">
+        {periods.map(({ value, label }) => (
+          <Link key={value} href={pageHref(1, value)} aria-current={period === value ? "page" : undefined}
+            className={period === value ? "action-primary" : "action-secondary"}>
+            {label}
+          </Link>
+        ))}
+      </nav>
+
       <Form id="clear-shift-filters" action={path} />
       <Form key={JSON.stringify(filters)} action={path} role="search" aria-label="Find shifts" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <input type="hidden" name="period" value={period} />
         <label className="block text-sm font-medium text-slate-800">
           Program name or location
           <input name="q" type="search" defaultValue={value("q")} className={field} />
@@ -124,10 +152,10 @@ export default async function ShiftsPage({
               </select>
             </label>
             <label className="text-sm font-medium text-slate-800">
-              Fill state
+              Status
               <select name="state" defaultValue={value("state") ?? ""} className={field}>
-                <option value="">All fill states</option>
-                {Object.entries(shiftLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                <option value="">All statuses</option>
+                {statusOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
               </select>
             </label>
             {(["from", "to"] as const).map((name) => (
@@ -175,6 +203,7 @@ export default async function ShiftsPage({
 
       {result && (
         <section className="mt-7" aria-labelledby="shift-results">
+          <RefreshAt reference={reference} deadlines={result.items.map(shift => shift.ends_at)} />
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="shift-results" className="text-2xl font-semibold tracking-tight">Matching shifts</h2>
             <p className="text-sm text-slate-600">{result.total} {result.total === 1 ? "match" : "matches"}</p>
@@ -189,7 +218,7 @@ export default async function ShiftsPage({
                       href={pagePath(`/shifts/${shift.id}`, { fromSearch: resultsHref })}
                       aria-labelledby={`${rowId}-location`}
                       aria-describedby={`${rowId}-program ${rowId}-time ${rowId}-status`}
-                      className="group control-focus grid items-center gap-3 rounded-[inherit] px-4 py-4 hover:bg-emerald-50/60 focus-visible:bg-emerald-50/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6"
+                      className="group control-focus relative grid items-center gap-3 rounded-[inherit] px-4 py-4 hover:bg-emerald-50/60 focus-visible:bg-emerald-50/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6"
                     >
                       <div className="min-w-0">
                         <h3 id={`${rowId}-location`} className="font-semibold wrap-break-word text-emerald-800 underline decoration-emerald-800/35 underline-offset-4 group-hover:decoration-emerald-800">
@@ -205,6 +234,7 @@ export default async function ShiftsPage({
                         </div>
                         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
                       </div>
+                      <NavigationPending />
                     </Link>
                   </li>
                 );

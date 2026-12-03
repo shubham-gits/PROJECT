@@ -4,12 +4,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
 
+import { NavigationPending } from "@/components/navigation-pending";
+import { RefreshAt } from "@/components/refresh-at";
 import { ShiftStatus } from "@/components/shift-status";
 import { accountDestination } from "@/lib/account-destination";
 import { dashboardWeek } from "@/lib/dashboard-week";
 import { loginHref, pagePath } from "@/lib/login-destination";
-import { listAlerts } from "@/server/alerts";
+import { getAlertPreview } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
+import { now } from "@/server/clock";
 import { getDashboard, getVolunteerDashboardShifts } from "@/server/dashboard";
 import { getVolunteerWaitlist } from "@/server/waitlist";
 
@@ -22,22 +25,26 @@ const stateColors = {
   open: "bg-emerald-600",
   partial: "bg-amber-500",
   filled: "bg-blue-600",
+  past: "bg-slate-400",
   closed: "bg-slate-700",
 };
-const states = ["open", "partial", "filled", "closed"] as const;
+const states = ["open", "partial", "filled", "past", "closed"] as const;
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect(loginHref("/dashboard"));
 
+  const reference = now();
   const coordinator = user.role === "coordinator";
-  const [dashboard, alerts, personal, waitlist] = await Promise.all([
-    getDashboard(user),
-    coordinator ? listAlerts(user, 3) : [],
+  const [dashboard, preview, personal, waitlist] = await Promise.all([
+    getDashboard(user, reference),
+    coordinator ? getAlertPreview(user) : undefined,
     coordinator ? undefined : getVolunteerDashboardShifts(user),
     coordinator ? [] : getVolunteerWaitlist(user),
   ]);
-  const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = dashboard;
+  const alerts = preview?.items ?? [];
+  const volunteerShifts = [...(personal?.upcoming ?? []), ...(personal?.available ?? []), ...waitlist];
+  const { weekStart, timeZone, totals, byState, byProgram, weeklySignups, nextShiftEnd } = dashboard;
   const [nextShift, ...laterShifts] = personal?.upcoming ?? [];
   const { weekEnd, period } = dashboardWeek(weekStart, timeZone);
   const weekFilter = { from: weekStart, to: weekEnd };
@@ -46,8 +53,8 @@ export default async function DashboardPage() {
   const peak = Math.max(1, ...weeklySignups.map(({ signups }) => signups));
   const shiftTotal = Math.max(1, totals.shifts);
   const metrics = [
-    { label: "Shifts this week", value: totals.shifts, Icon: CalendarDays, href: pagePath("/shifts", weekFilter) },
-    { label: "Open shifts this week", value: totals.openShifts, Icon: CircleDashed, href: pagePath("/shifts", { ...weekFilter, state: "open" }) },
+    { label: "Shifts this week", value: totals.shifts, Icon: CalendarDays, href: pagePath("/shifts", { ...weekFilter, period: "all" }) },
+    { label: "Open shifts this week", value: totals.openShifts, Icon: CircleDashed, href: pagePath("/shifts", { ...weekFilter, period: "current", state: "open" }) },
     { label: "Signups made this week", value: totals.signups, Icon: UsersRound, href: "/dashboard/activity/signups" },
     { label: "Shifts closed this week", value: totals.closedShifts, Icon: CircleCheck, href: "/dashboard/activity/closed" },
   ];
@@ -59,10 +66,16 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto grid max-w-[88rem] gap-6 px-5 py-7 sm:px-8 sm:py-10 xl:grid-cols-[12rem_minmax(0,1fr)]">
+      <RefreshAt reference={reference} deadlines={[
+        ...(nextShiftEnd ? [nextShiftEnd] : []),
+        ...alerts.map(shift => shift.ends_at),
+        ...volunteerShifts.map(shift => shift.starts_at),
+      ]} />
       <nav aria-label="Dashboard navigation" className="sticky top-5 hidden self-start rounded-2xl border border-slate-200 bg-white p-2 xl:grid">
         {destinations.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={href === "/dashboard" ? "page" : undefined} className="control-focus flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-emerald-50 aria-[current=page]:bg-emerald-100 aria-[current=page]:text-emerald-950">
+          <Link key={href} href={href} aria-current={href === "/dashboard" ? "page" : undefined} className="control-focus relative flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-semibold text-slate-700 hover:bg-emerald-50 aria-[current=page]:bg-emerald-100 aria-[current=page]:text-emerald-950">
             <Icon aria-hidden="true" className="size-4 shrink-0" />{label}
+            <NavigationPending />
           </Link>
         ))}
       </nav>
@@ -160,7 +173,7 @@ export default async function DashboardPage() {
             </section>
 
             <section aria-labelledby="fill-state-title" className={panel}>
-              <h2 id="fill-state-title" className="text-xl font-semibold tracking-tight">Shifts by fill state</h2>
+              <h2 id="fill-state-title" className="text-xl font-semibold tracking-tight">Shifts by status</h2>
               <dl className="mt-4 space-y-3">
                 {states.map((state) => (
                   <div key={state} className="relative flex items-center justify-between gap-3 pb-3.5 text-sm">

@@ -429,7 +429,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     const partial = await addEmptyShift("Cancel from partial", new Date("2027-12-01T10:00:00Z"), 2);
     for (const shift of [dayThree, dayFour, ended, partial]) {
       await addProgramMembers(shift.program_id, volunteer);
-      const signup = await createSignup(volunteer, shift.id);
+      const signup = await createSignup(coordinator, shift.id, { volunteerId: volunteer.id });
       await sql`INSERT INTO public.alert_dismissals (shift_id, dismissed_by) VALUES (${shift.id}, ${coordinator.id})`;
       await cancelSignup(volunteer, signup.id);
     }
@@ -837,6 +837,38 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     ] });
   });
 
+  test("moves a shift to Past at its exact end and excludes it from open totals, upcoming shifts and alerts", async () => {
+    const endsAt = new Date("2036-05-07T11:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(endsAt.getTime() - 1) });
+    const member = await addVolunteer("past-shift-member");
+    const shift = await addEmptyShift("Past shift boundary", new Date("2036-05-07T10:00:00Z"));
+    const upcoming = await addProgramShift(shift.program_id, new Date("2036-05-07T12:00:00Z"));
+    await addProgramMembers(shift.program_id, member);
+
+    const filters = { programId: shift.program_id, period: "current", state: "open" };
+    expect((await discoverShifts(member, filters)).items.map(({ id }) => id)).toEqual([shift.id, upcoming.id]);
+    expect(await countAlerts(member)).toBe(2);
+
+    vi.setSystemTime(endsAt);
+    expect((await discoverShifts(member, filters)).items.map(({ id }) => id)).toEqual([upcoming.id]);
+    expect((await discoverShifts(member, { programId: shift.program_id, period: "past" })).items).toEqual([
+      expect.objectContaining({ id: shift.id, state: "past" }),
+    ]);
+    expect((await getVolunteerDashboardShifts(member)).available.map(({ id }) => id)).toEqual([upcoming.id]);
+    expect(await countAlerts(member)).toBe(1);
+    expect(await (await getDashboard(await sessionRequest("/api/dashboard", member))).json()).toMatchObject({
+      totals: { shifts: 2, openShifts: 1, closedShifts: 0 },
+      byState: { open: 1, past: 1, closed: 0 },
+    });
+
+    await expect(createSignup(member, shift.id)).rejects.toMatchObject({ code: "SHIFT_ENDED" });
+    await expect(createSignup(coordinator, shift.id, { volunteerId: member.id })).resolves.toMatchObject({ shift_id: shift.id });
+    await closeShift(coordinator, shift.id);
+    expect((await discoverShifts(member, { programId: shift.program_id, period: "past" })).items).toEqual([
+      expect.objectContaining({ id: shift.id, state: "closed" }),
+    ]);
+  });
+
   test("aggregates the local week and eight signup buckets within each viewer's programs", async () => {
     const reference = new Date("2033-01-02T19:45:00Z");
     const weekStart = new Date("2033-01-02T18:30:00Z");
@@ -884,7 +916,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await coordinatorResponse.json()).toEqual({
       weekStart: "2033-01-03", timeZone: "Asia/Kolkata",
       totals: { shifts: 4, openShifts: 1, signups: 4, closedShifts: 2 },
-      byState: { open: 1, partial: 1, filled: 1, closed: 1 },
+      byState: { open: 1, partial: 1, filled: 1, past: 0, closed: 1 },
       byProgram: [garden, { id: privateShift.program_id, name: "Dashboard Pantry", shifts: 1 }],
       weeklySignups: signupSeries([1, 0, 0, 0, 0, 1, 0, 4]),
     });
@@ -892,7 +924,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     expect(await forVolunteer.json()).toEqual({
       weekStart: "2033-01-03", timeZone: "Asia/Kolkata",
       totals: { shifts: 3, openShifts: 1, signups: 3, closedShifts: 2 },
-      byState: { open: 1, partial: 1, filled: 0, closed: 1 },
+      byState: { open: 1, partial: 1, filled: 0, past: 0, closed: 1 },
       byProgram: [garden],
       weeklySignups: signupSeries([1, 0, 0, 0, 0, 1, 0, 3]),
     });
@@ -900,7 +932,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     const empty = await getDashboard(await sessionRequest(path, noMember));
     expect(await empty.json()).toMatchObject({
       totals: { shifts: 0, openShifts: 0, signups: 0, closedShifts: 0 },
-      byState: { open: 0, partial: 0, filled: 0, closed: 0 },
+      byState: { open: 0, partial: 0, filled: 0, past: 0, closed: 0 },
       byProgram: [],
       weeklySignups: signupSeries([0, 0, 0, 0, 0, 0, 0, 0]),
     });

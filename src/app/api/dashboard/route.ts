@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 export function GET(request: NextRequest): Promise<Response> {
   return apiResponse(request, async () => {
     const user = await requireUser(request);
-    return NextResponse.json(await getDashboard(user));
+    const { weekStart, timeZone, totals, byState, byProgram, weeklySignups } = await getDashboard(user);
+    return NextResponse.json({ weekStart, timeZone, totals, byState, byProgram, weeklySignups });
   });
 }

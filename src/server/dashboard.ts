@@ -1,16 +1,19 @@
 import type postgres from "postgres";
 
+import type { ShiftDisplayState } from "../lib/shift-state.ts";
 import { requireRole, type Account } from "./auth/access.ts";
 import { now, organizationTimeZone } from "./clock.ts";
 import { getDb } from "./db.ts";
-import type { ShiftState, ShiftSummary } from "./shifts.ts";
+import { shiftDisplayState } from "./shift-display-state.ts";
+import type { ShiftSummary } from "./shifts.ts";
 
 type Dashboard = {
   weekStart: string;
   totals: { shifts: number; openShifts: number; signups: number; closedShifts: number };
-  byState: Record<ShiftState, number>;
+  byState: Record<ShiftDisplayState, number>;
   byProgram: { id: string; name: string; shifts: number }[];
   weeklySignups: { weekStart: string; signups: number }[];
+  nextShiftEnd: Date | null;
 };
 
 export type DashboardActivityMetric = "signups" | "closed";
@@ -25,10 +28,10 @@ type DashboardActivityRow = {
   count: number;
 };
 
-function reportingScope(sql: postgres.Sql, actor: Account, zone: string) {
+function reportingScope(sql: postgres.Sql, actor: Account, zone: string, reference = now()) {
   return sql`
     current_week AS (
-      SELECT date_trunc('week', ${now()}::timestamptz AT TIME ZONE ${zone})::date AS starts_on
+      SELECT date_trunc('week', ${reference}::timestamptz AT TIME ZONE ${zone})::date AS starts_on
     ), visible_programs AS (
       SELECT programs.id, programs.name
       FROM public.programs
@@ -81,12 +84,12 @@ export async function getVolunteerDashboardShifts(actor: Account) {
   };
 }
 
-export async function getDashboard(actor: Account): Promise<Dashboard & { timeZone: string }> {
+export async function getDashboard(actor: Account, reference = now()): Promise<Dashboard & { timeZone: string }> {
   const zone = organizationTimeZone();
   const sql = getDb();
   const [dashboard] = await sql<Dashboard[]>`
-    WITH ${reportingScope(sql, actor, zone)}, weekly_shifts AS (
-      SELECT shifts.program_id, programs.name, shifts.state
+    WITH ${reportingScope(sql, actor, zone, reference)}, weekly_shifts AS (
+      SELECT shifts.program_id, programs.name, shifts.ends_at, ${shiftDisplayState(sql, reference)} AS state
       FROM public.shift_status AS shifts
       JOIN visible_programs AS programs ON programs.id = shifts.program_id
       CROSS JOIN current_week AS week
@@ -105,6 +108,7 @@ export async function getDashboard(actor: Account): Promise<Dashboard & { timeZo
       FROM current_week AS week CROSS JOIN generate_series(-7, 0) AS offsets(week_offset)
     )
     SELECT to_char(week.starts_on, 'YYYY-MM-DD') AS "weekStart",
+      (SELECT min(ends_at) FROM weekly_shifts WHERE state NOT IN ('past', 'closed')) AS "nextShiftEnd",
       json_build_object(
         'shifts', (SELECT count(*) FROM weekly_shifts),
         'openShifts', (SELECT count(*) FROM weekly_shifts WHERE state = 'open'),
@@ -120,6 +124,7 @@ export async function getDashboard(actor: Account): Promise<Dashboard & { timeZo
         'open', count(*) FILTER (WHERE state = 'open'),
         'partial', count(*) FILTER (WHERE state = 'partial'),
         'filled', count(*) FILTER (WHERE state = 'filled'),
+        'past', count(*) FILTER (WHERE state = 'past'),
         'closed', count(*) FILTER (WHERE state = 'closed')
       ) FROM weekly_shifts) AS "byState",
       (SELECT coalesce(json_agg(program ORDER BY program.name, program.id), '[]'::json)

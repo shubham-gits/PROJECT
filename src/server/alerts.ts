@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { cache } from "react";
 import { z } from "zod";
 
 import { withinAlertWindow } from "./alert-window.ts";
@@ -15,6 +16,10 @@ type AlertShift = Omit<ShiftSummary, "state"> & {
 };
 
 const dismissInput = z.strictObject({}).optional();
+function alertColumns(sql: postgres.Sql) {
+  return sql`shifts.id, shifts.program_id, programs.name AS program_name, shifts.starts_at,
+             shifts.ends_at, shifts.duration_minutes, shifts.location, shifts.required_headcount, shifts.signup_count, shifts.state`;
+}
 
 function matchingAlerts(sql: postgres.Sql | postgres.TransactionSql, actor: Account, reference: Date) {
   const window = withinAlertWindow(sql, sql`shifts.starts_at`, sql`shifts.ends_at`, reference);
@@ -36,9 +41,7 @@ function matchingAlerts(sql: postgres.Sql | postgres.TransactionSql, actor: Acco
 export async function listAlerts(actor: Account, limit?: number): Promise<AlertShift[]> {
   const sql = getDb();
   return sql<AlertShift[]>`
-    SELECT shifts.id, shifts.program_id, programs.name AS program_name,
-           shifts.starts_at, shifts.ends_at, shifts.duration_minutes, shifts.location,
-           shifts.required_headcount, shifts.signup_count, shifts.state
+    SELECT ${alertColumns(sql)}
     ${matchingAlerts(sql, actor, now())}
     ORDER BY shifts.starts_at, shifts.id
     LIMIT ${limit ?? null}
@@ -50,6 +53,17 @@ export async function countAlerts(actor: Account): Promise<number> {
   const [result] = await sql<{ total: string }[]>`SELECT count(*) AS total ${matchingAlerts(sql, actor, now())}`;
   return Number(result.total);
 }
+
+// The coordinator dashboard and shared header use the same request-scoped preview.
+export const getAlertPreview = cache(async (actor: Account) => {
+  const sql = getDb();
+  const rows = await sql<(AlertShift & { total: number })[]>`
+    SELECT ${alertColumns(sql)}, count(*) OVER ()::int AS total
+    ${matchingAlerts(sql, actor, now())}
+    ORDER BY shifts.starts_at, shifts.id LIMIT 3
+  `;
+  return { items: rows, total: rows[0]?.total ?? 0 };
+});
 
 export async function dismissAlert(actor: Account, id: string, input?: unknown): Promise<void> {
   requireRole(actor, "coordinator");

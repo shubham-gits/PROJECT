@@ -11,11 +11,12 @@ import { cn } from "@/lib/utils";
 import type { Account } from "@/server/auth/access";
 
 import { SignOutButton } from "./account-controls";
+import { NavigationPending } from "./navigation-pending";
 
 type Destination = { href: string; label: string; section?: string };
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800";
-const linkClass = "inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-slate-700 hover:bg-emerald-50 hover:text-emerald-900";
+const linkClass = "relative inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap text-slate-700 hover:bg-emerald-50 hover:text-emerald-900";
 const activeClass = "bg-emerald-100 text-emerald-950";
 
 function PageLink({ destination, pathname, onSelect }: {
@@ -36,6 +37,7 @@ function PageLink({ destination, pathname, onSelect }: {
       className={cn(linkClass, focus, active && activeClass)}
     >
       {destination.label}
+      <NavigationPending />
     </Link>
   );
 }
@@ -60,6 +62,7 @@ function AlertsLink({ pathname, count, compact }: { pathname: string; count: num
       >
         {count}
       </span>
+      <NavigationPending />
     </Link>
   );
 }

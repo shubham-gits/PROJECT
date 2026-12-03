@@ -49,29 +49,32 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
   const canClose = endsAt <= renderedAt || endsAt === elapsedEnd;
   const ownSignup = coordinator ? undefined : signups[0];
   const unavailableReason = closed ? "Signups are locked for this shift."
+    : !coordinator && canClose ? "This shift has already ended."
     : archived ? "This program is archived. New signups are unavailable."
     : state === "filled" && !ownSignup ? "All spots are taken."
     : waitlist && !waitlist.publicSpace && !waitlist.offered ? "Open spots are reserved for the waitlist."
     : coordinator && candidates.length === 0 ? "No program members are available to sign up."
     : undefined;
   const canSignUp = !unavailableReason && !ownSignup && (!waitlist?.queued || waitlist.offered);
-  const canJoinWaitlist = waitlist && !waitlist.queued && !waitlist.publicSpace;
+  const canJoinWaitlist = !canClose && waitlist && !waitlist.queued && !waitlist.publicSpace;
   const errorMessage = error && <p role="alert" className="feedback-error">{error.message}</p>;
   const cancellationErrorId = error?.change.kind === "cancel" ? error.change.signupId : undefined;
 
   useEffect(() => {
-    if (!coordinator || closed || canClose) return;
+    if (closed || canClose) return;
     // Measure time from the server snapshot so a device clock offset cannot enable closure early.
     const deadline = performance.now() + endsAt - renderedAt;
     let timer: ReturnType<typeof setTimeout>;
     function check() {
       const remaining = deadline - performance.now();
-      if (remaining <= 0) setElapsedEnd(endsAt);
-      else timer = setTimeout(check, Math.min(remaining, 2_147_483_647));
+      if (remaining <= 0) {
+        setElapsedEnd(endsAt);
+        router.refresh();
+      } else timer = setTimeout(check, Math.min(remaining, 2_147_483_647));
     }
     timer = setTimeout(check, Math.min(endsAt - renderedAt, 2_147_483_647));
     return () => clearTimeout(timer);
-  }, [coordinator, closed, canClose, endsAt, renderedAt]);
+  }, [closed, canClose, endsAt, renderedAt, router]);
 
   useEffect(() => {
     if (refreshing || !focusAfterChange.current) return;
@@ -134,12 +137,12 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
       <div className={`grid items-start gap-5 ${coordinator ? "lg:grid-cols-2" : ""}`}>
         <section aria-labelledby="shift-signup-action" className="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
           <h2 ref={coordinator ? undefined : signupTitle} id="shift-signup-action" tabIndex={coordinator ? undefined : -1} className="text-xl font-semibold tracking-tight">
-            {coordinator ? "Sign up a volunteer" : "Your signup"}
+            {coordinator ? (canClose && !closed ? "Record a past signup" : "Sign up a volunteer") : "Your signup"}
           </h2>
           {ownSignup && <p className="text-sm font-medium text-slate-800">You’re signed up.</p>}
           {unavailableReason && <p className="text-sm text-slate-600">{unavailableReason}</p>}
-          {waitlist?.offered && <p className="text-sm font-semibold text-emerald-900">A spot is available for you.</p>}
-          {waitlist?.queued && !waitlist.offered && (
+          {!canClose && waitlist?.offered && <p className="text-sm font-semibold text-emerald-900">A spot is available for you.</p>}
+          {!canClose && waitlist?.queued && !waitlist.offered && (
             <p className="text-sm font-medium text-slate-700">You’re on the waitlist. Check your dashboard for an opening.</p>
           )}
           {canSignUp && (
@@ -170,7 +173,7 @@ export function ShiftActions({ shiftId, state, coordinator, archived, endsAt, re
               {pending === "joinWaitlist" ? "Joining…" : "Join waitlist"}
             </button>
           )}
-          {waitlist?.queued && (
+          {!canClose && waitlist?.queued && (
             <button type="button" disabled={busy} onClick={() => void save({ kind: "leaveWaitlist" })} className="action-secondary">
               {pending === "leaveWaitlist" ? "Leaving…" : "Leave waitlist"}
             </button>

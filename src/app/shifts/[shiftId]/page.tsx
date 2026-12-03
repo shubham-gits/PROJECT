@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { ShiftCalendarLink } from "@/components/shift-calendar-link";
 import { ShiftStatus } from "@/components/shift-status";
 import { loginHref, pagePath, safeLoginDestination } from "@/lib/login-destination";
+import { displayShiftState } from "@/lib/shift-state";
 import { getCurrentUser } from "@/server/auth/current-user";
 import { now, organizationTimeZone } from "@/server/clock";
 import { getDb } from "@/server/db";
@@ -63,7 +64,7 @@ export default async function ShiftDetailsPage({ params, searchParams }: {
       <header className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <h1 className="min-w-0 text-3xl font-semibold tracking-tight wrap-break-word sm:text-4xl">{shift.location}</h1>
-          <ShiftStatus state={shift.state} />
+          <ShiftStatus state={displayShiftState(shift, reference)} />
         </div>
         <p className="mt-3 text-slate-700">{time.formatRange(shift.starts_at, shift.ends_at)} ({timeZone})</p>
         <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>

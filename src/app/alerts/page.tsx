@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { RefreshAt } from "@/components/refresh-at";
 import { loginHref } from "@/lib/login-destination";
 
 import { listAlerts } from "@/server/alerts";
@@ -37,6 +38,7 @@ export default async function AlertsPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 sm:py-10">
+      <RefreshAt reference={reference} deadlines={alerts.map(shift => shift.ends_at)} />
       <header>
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Alerts</h1>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">

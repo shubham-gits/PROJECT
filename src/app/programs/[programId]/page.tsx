@@ -3,12 +3,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { NavigationPending } from "@/components/navigation-pending";
+import { RefreshAt } from "@/components/refresh-at";
 import { ShiftStatus } from "@/components/shift-status";
 import { ShiftForm } from "@/components/shift-form";
 import { accountDestination } from "@/lib/account-destination";
 import { loginHref } from "@/lib/login-destination";
+import { displayShiftState } from "@/lib/shift-state";
 import { getCurrentUser } from "@/server/auth/current-user";
-import { organizationTimeZone } from "@/server/clock";
+import { now, organizationTimeZone } from "@/server/clock";
 import { DomainError } from "@/server/errors";
 import { listMembers } from "@/server/memberships";
 import { getProgram } from "@/server/programs";
@@ -38,6 +41,11 @@ export default async function ProgramDetailsPage({
     listProgramShifts(user, program.id),
     coordinator ? listMembers(user, program.id) : [],
   ]);
+  const reference = now();
+  const shiftGroups = [
+    { title: "Current & upcoming", items: shifts.filter(shift => shift.ends_at > reference) },
+    { title: "Past shifts", items: shifts.filter(shift => shift.ends_at <= reference).reverse() },
+  ];
   const timeZone = organizationTimeZone();
   const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone });
 
@@ -78,58 +86,62 @@ export default async function ProgramDetailsPage({
           <a href="#shifts-title" className="action-secondary">Shifts</a>
           <a href="#schedule-title" className="action-secondary">Schedule</a>
           <a href="#members-title" className="action-secondary">Members</a>
-          <Link href="/programs/requests" className="action-secondary">Join requests</Link>
+          <Link href="/programs/requests" className="action-secondary relative">Join requests<NavigationPending /></Link>
         </nav>
       )}
 
       <div className={`mt-8 ${coordinator ? "grid items-start gap-8 lg:grid-cols-2" : "max-w-3xl"}`}>
         <section aria-labelledby="shifts-title" className="min-w-0">
+          <RefreshAt reference={reference} deadlines={shifts.map(shift => shift.ends_at)} />
           <h2 id="shifts-title" tabIndex={-1} className="control-focus mb-4 scroll-mt-4 rounded-sm text-2xl font-semibold tracking-tight">
             Shifts
           </h2>
           {shifts.length === 0 ? (
             <p className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-slate-600">No shifts scheduled yet.</p>
-          ) : (
-            <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-              {shifts.map((shift) => {
-                const schedule = `${dateTime.formatRange(shift.starts_at, shift.ends_at)} (${timeZone})`;
-                const editable = shift.state !== "closed";
-                const deletable = editable || shift.signup_count === "0";
-                return (
-                  <li key={shift.id} className="p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <h3 className="min-w-0 font-semibold wrap-break-word">
-                        <Link
-                          href={`/shifts/${shift.id}`}
-                          className="rounded-sm text-emerald-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
-                        >
-                          {shift.location}
-                        </Link>
-                      </h3>
-                      <ShiftStatus state={shift.state} />
-                    </div>
-                    <p className="mt-1 text-sm text-slate-700">{schedule}</p>
-                    <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
-                    {coordinator && deletable && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {editable && (
-                          <ShiftForm timeZone={timeZone} shift={{
-                            id: shift.id,
-                            date: shift.start_date,
-                            startTime: shift.start_time,
-                            durationMinutes: shift.duration_minutes,
-                            location: shift.location,
-                            requiredHeadcount: shift.required_headcount,
-                          }} />
-                        )}
-                        <DeleteShiftButton id={shift.id} location={shift.location} schedule={schedule} />
+          ) : shiftGroups.filter(({ items }) => items.length > 0).map(({ title, items }) => (
+            <div key={title} className="mb-5 last:mb-0">
+              <h3 className="mb-2 text-base font-semibold text-slate-700">{title}</h3>
+              <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+                {items.map((shift) => {
+                  const schedule = `${dateTime.formatRange(shift.starts_at, shift.ends_at)} (${timeZone})`;
+                  const editable = shift.state !== "closed";
+                  const deletable = editable || shift.signup_count === "0";
+                  return (
+                    <li key={shift.id} className="p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <h4 className="min-w-0 font-semibold wrap-break-word">
+                          <Link
+                            href={`/shifts/${shift.id}`}
+                            className="rounded-sm text-emerald-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+                          >
+                            {shift.location}
+                          </Link>
+                        </h4>
+                        <ShiftStatus state={displayShiftState(shift, reference)} />
                       </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      <p className="mt-1 text-sm text-slate-700">{schedule}</p>
+                      <p className="mt-1 text-sm text-slate-600">{shift.signup_count} / {shift.required_headcount} volunteers</p>
+                      {coordinator && deletable && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          {editable && (
+                            <ShiftForm timeZone={timeZone} shift={{
+                              id: shift.id,
+                              date: shift.start_date,
+                              startTime: shift.start_time,
+                              durationMinutes: shift.duration_minutes,
+                              location: shift.location,
+                              requiredHeadcount: shift.required_headcount,
+                            }} />
+                          )}
+                          <DeleteShiftButton id={shift.id} location={shift.location} schedule={schedule} />
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </section>
 
         {coordinator && (

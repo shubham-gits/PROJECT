@@ -24,6 +24,7 @@ const errorCatalog = {
   WAITLIST_UNAVAILABLE: { status: 409, message: "The waitlist is only available before the shift starts." },
   WAITLIST_PRIORITY: { status: 409, message: "The remaining spots are reserved for volunteers on the waitlist." },
   SHIFT_CLOSED: { status: 409, message: "This shift is closed." },
+  SHIFT_ENDED: { status: 409, message: "This shift has already ended." },
   OVERLAP: {
     status: 409,
     message: "This shift overlaps another signup for the same volunteer. Choose a shift at a different time.",

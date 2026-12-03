@@ -15,6 +15,7 @@ export default function RouteError({ error, retry }: { error: Error & { digest?:
   const path = usePathname();
   const [, section, detail] = path.split("/");
   const resource = detail && section === "shifts" ? "this shift"
+    : detail === "requests" && section === "programs" ? "join requests"
     : detail && section === "programs" ? "this program"
     : resources[section] ?? "this page";
 

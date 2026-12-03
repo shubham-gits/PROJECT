@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { NavigationPending } from "@/components/navigation-pending";
+
 import { ProgramAction, type ManagedProgram, type ProgramActionKind } from "./program-action";
 
 export function ProgramManager({ programs }: { programs: ManagedProgram[] }) {
@@ -52,7 +54,7 @@ export function ProgramManager({ programs }: { programs: ManagedProgram[] }) {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Programs</h1>
         <div className="flex flex-wrap gap-2">
-          <Link href="/programs/requests" className="action-secondary">Join requests</Link>
+          <Link href="/programs/requests" className="action-secondary relative">Join requests<NavigationPending /></Link>
           <ProgramAction kind="create" onSaved={programSaved} />
         </div>
       </div>

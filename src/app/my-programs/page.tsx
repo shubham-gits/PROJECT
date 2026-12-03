@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { NavigationPending } from "@/components/navigation-pending";
 import { RequestToJoinButton } from "@/components/program-join-actions";
 import { loginHref, pagePath } from "@/lib/login-destination";
 import { getCurrentUser } from "@/server/auth/current-user";
@@ -63,8 +64,9 @@ export default async function MyProgramsPage({
         <Link href={path} className={browsing ? "action-secondary" : "action-primary"} aria-current={browsing ? undefined : "page"}>
           My Programs
         </Link>
-        <Link href={browsePath} className={browsing ? "action-primary" : "action-secondary"} aria-current={browsing ? "page" : undefined}>
+        <Link href={browsePath} className={`relative ${browsing ? "action-primary" : "action-secondary"}`} aria-current={browsing ? "page" : undefined}>
           Browse programs
+          <NavigationPending />
         </Link>
       </nav>
       {programs.length > 0 ? (

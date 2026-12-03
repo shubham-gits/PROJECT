@@ -67,13 +67,15 @@ export async function createSignup(actor: Account, id: string, input: unknown = 
       `;
       if (duplicate) throw new DomainError("ALREADY_SIGNED_UP");
 
+      const createdAt = now();
+      if (claimWaitlist && shift.starts_at <= createdAt) throw new DomainError("WAITLIST_UNAVAILABLE");
+      if (actor.role === "volunteer" && shift.ends_at <= createdAt) throw new DomainError("SHIFT_ENDED");
+
       const before = await readShiftState(sql, shiftId);
       if (before.count >= shift.required_headcount) {
         throw new DomainError("SHIFT_FULL", `This shift is full. ${before.count} of ${shift.required_headcount} spots are taken.`);
       }
 
-      const createdAt = now();
-      if (claimWaitlist && shift.starts_at <= createdAt) throw new DomainError("WAITLIST_UNAVAILABLE");
       if (actor.role === "volunteer" && shift.starts_at > createdAt) {
         const availability = await readWaitlistAvailability(sql, shiftId, volunteerId, shift.required_headcount - before.count);
         if (claimWaitlist && !availability.offered) {

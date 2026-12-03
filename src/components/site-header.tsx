@@ -1,15 +1,19 @@
 import { HandHeart } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
-import { countAlerts } from "@/server/alerts";
+import { countAlerts, getAlertPreview } from "@/server/alerts";
 import { getCurrentUser } from "@/server/auth/current-user";
 
 import { SiteNavigation } from "./site-navigation";
 
-export async function SiteHeader() {
+async function AccountNavigation() {
   const user = await getCurrentUser();
-  const alertCount = user ? await countAlerts(user) : 0;
+  const alertCount = !user ? 0 : user.role === "coordinator" ? (await getAlertPreview(user)).total : await countAlerts(user);
+  return <SiteNavigation account={user && { name: user.name, role: user.role }} alertCount={alertCount} />;
+}
 
+export function SiteHeader() {
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="site-header-content mx-auto flex min-h-16 max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-4 sm:px-8">
@@ -22,7 +26,7 @@ export async function SiteHeader() {
           </span>
           <span>Volunteer Scheduling</span>
         </Link>
-        <SiteNavigation account={user && { name: user.name, role: user.role }} alertCount={alertCount} />
+        <Suspense><AccountNavigation /></Suspense>
       </div>
     </header>
   );
