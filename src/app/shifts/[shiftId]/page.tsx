@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { RefreshAt } from "@/components/refresh-at";
 import { ShiftCalendarLink } from "@/components/shift-calendar-link";
 import { ShiftStatus } from "@/components/shift-status";
 import { loginHref, pagePath, safeLoginDestination } from "@/lib/login-destination";
@@ -55,6 +56,7 @@ export default async function ShiftDetailsPage({ params, searchParams }: {
 
   return (
     <main className="mx-auto max-w-5xl px-5 py-6 sm:px-8 sm:py-10">
+      {waitlist && <RefreshAt reference={reference} deadlines={[shift.starts_at]} />}
       <nav aria-label="Back links" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-emerald-800">
         {searchReturn && <Link href={searchReturn} className="control-focus rounded-sm underline underline-offset-4">Back to search results</Link>}
         <Link href={`/programs/${shift.program_id}`} className="control-focus min-w-0 rounded-sm wrap-break-word underline underline-offset-4">

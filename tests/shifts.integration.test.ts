@@ -851,6 +851,7 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
 
     vi.setSystemTime(endsAt);
     expect((await discoverShifts(member, filters)).items.map(({ id }) => id)).toEqual([upcoming.id]);
+    expect((await discoverShifts(member, { programId: shift.program_id, from: "2036-05-07" })).items.map(({ id }) => id)).toEqual([upcoming.id]);
     expect((await discoverShifts(member, { programId: shift.program_id, period: "past" })).items).toEqual([
       expect.objectContaining({ id: shift.id, state: "past" }),
     ]);
@@ -1027,8 +1028,12 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     const second = await addVolunteer("waitlist-second");
     const walkIn = await addVolunteer("waitlist-walk-in");
     await addProgramMembers(shift.program_id, booked, first, second, walkIn);
+    const search = { programId: shift.program_id };
     await expect(joinWaitlist(first, shift.id)).rejects.toMatchObject({ code: "WAITLIST_UNAVAILABLE" });
+    expect((await discoverShifts(first, search)).items).toMatchObject([{ id: shift.id, waitlist: null }]);
     const signup = await createSignup(booked, shift.id);
+    expect((await discoverShifts(first, search)).items).toMatchObject([{ id: shift.id, waitlist: "join" }]);
+    expect((await discoverShifts(booked, search)).items).toMatchObject([{ id: shift.id, waitlist: null }]);
     const path = `/api/shifts/${shift.id}/waitlist`;
     const params = { params: Promise.resolve({ shiftId: shift.id }) };
     const options = { method: "POST", headers: { Origin: alertOrigin } };
@@ -1040,10 +1045,13 @@ describe.skipIf(!testDatabaseUrl)("Shift management with PostgreSQL", () => {
     await joinWaitlist(first, shift.id);
     await expect(joinWaitlist(booked, shift.id)).rejects.toMatchObject({ code: "ALREADY_SIGNED_UP" });
     expect(await getVolunteerWaitlist(first)).toMatchObject([{ id: shift.id, offered: false }]);
+    expect((await discoverShifts(first, search)).items).toMatchObject([{ id: shift.id, waitlist: "queued" }]);
 
     await cancelSignup(booked, signup.id);
     expect(await getVolunteerWaitlist(first)).toMatchObject([{ id: shift.id, offered: true }]);
     expect(await getVolunteerWaitlist(second)).toMatchObject([{ id: shift.id, offered: false }]);
+    expect((await discoverShifts(first, search)).items).toMatchObject([{ id: shift.id, waitlist: "offered" }]);
+    expect((await discoverShifts(walkIn, search)).items).toMatchObject([{ id: shift.id, waitlist: "join" }]);
     expect((await getVolunteerDashboardShifts(walkIn)).available).toEqual([]);
     await expect(createSignup(walkIn, shift.id)).rejects.toMatchObject({ code: "WAITLIST_PRIORITY" });
     await expect(createSignup(second, shift.id, { claimWaitlist: true })).rejects.toMatchObject({ code: "WAITLIST_PRIORITY" });

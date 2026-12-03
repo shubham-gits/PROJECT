@@ -20,13 +20,13 @@ export type WaitlistedShift = {
 
 const emptyInput = z.strictObject({}).optional();
 
-export async function readWaitlistAvailability(
+export function waitlistAvailabilityQuery(
   sql: postgres.Sql | postgres.TransactionSql,
-  shiftId: string,
+  shiftId: postgres.Fragment,
   volunteerId: string,
-  remainingSpots: number,
-): Promise<WaitlistAvailability> {
-  const [availability] = await sql<WaitlistAvailability[]>`
+  remainingSpots: postgres.Fragment,
+) {
+  return sql`
     WITH offers AS (
       SELECT volunteer_id FROM public.shift_waitlist_priority
       WHERE shift_id = ${shiftId} AND position <= ${remainingSpots}
@@ -36,6 +36,17 @@ export async function readWaitlistAvailability(
     ) AS queued,
     EXISTS (SELECT 1 FROM offers WHERE volunteer_id = ${volunteerId}) AS offered,
     (SELECT count(*) FROM offers) < ${remainingSpots} AS "publicSpace"
+  `;
+}
+
+export async function readWaitlistAvailability(
+  sql: postgres.Sql | postgres.TransactionSql,
+  shiftId: string,
+  volunteerId: string,
+  remainingSpots: number,
+): Promise<WaitlistAvailability> {
+  const [availability] = await sql<WaitlistAvailability[]>`
+    ${waitlistAvailabilityQuery(sql, sql`${shiftId}`, volunteerId, sql`${remainingSpots}`)}
   `;
   return availability;
 }

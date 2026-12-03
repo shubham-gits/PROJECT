@@ -15,6 +15,8 @@ import { DomainError } from "@/server/errors";
 import { listPrograms } from "@/server/programs";
 import { discoverShifts } from "@/server/shift-discovery";
 
+import { JoinWaitlistButton } from "./join-waitlist-button";
+
 export const metadata: Metadata = { title: "Shifts | Volunteer Scheduling" };
 
 const path = "/shifts";
@@ -46,7 +48,8 @@ export default async function ShiftsPage({
     if (filters[name] === "") delete filters[name];
   }
   const explicitPeriod = filters.period !== undefined;
-  filters.period ??= filters.state === "closed" || filters.state === "past" || filters.from || filters.to ? "all" : "current";
+  const historyFilter = filters.state === "closed" || filters.state === "past" || filters.from || filters.to;
+  filters.period ??= user.role === "coordinator" && historyFilter ? "all" : "current";
   const reference = now();
   const [programs, query] = await Promise.all([
     listPrograms(user, { includeArchived: "true" }),
@@ -203,7 +206,9 @@ export default async function ShiftsPage({
 
       {result && (
         <section className="mt-7" aria-labelledby="shift-results">
-          <RefreshAt reference={reference} deadlines={result.items.map(shift => shift.ends_at)} />
+          <RefreshAt reference={reference} deadlines={result.items.flatMap(shift =>
+            shift.waitlist ? [shift.starts_at, shift.ends_at] : [shift.ends_at],
+          )} />
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="shift-results" className="text-2xl font-semibold tracking-tight">Matching shifts</h2>
             <p className="text-sm text-slate-600">{result.total} {result.total === 1 ? "match" : "matches"}</p>
@@ -212,13 +217,14 @@ export default async function ShiftsPage({
             <ul className="divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
               {result.items.map((shift) => {
                 const rowId = `shift-result-${shift.id}`;
+                const details = pagePath(`/shifts/${shift.id}`, { fromSearch: resultsHref });
                 return (
-                  <li key={shift.id} className="first:rounded-t-2xl last:rounded-b-2xl">
+                  <li key={shift.id} className="flex flex-col first:rounded-t-2xl last:rounded-b-2xl sm:flex-row sm:items-center">
                     <Link
-                      href={pagePath(`/shifts/${shift.id}`, { fromSearch: resultsHref })}
+                      href={details}
                       aria-labelledby={`${rowId}-location`}
                       aria-describedby={`${rowId}-program ${rowId}-time ${rowId}-status`}
-                      className="group control-focus relative grid items-center gap-3 rounded-[inherit] px-4 py-4 hover:bg-emerald-50/60 focus-visible:bg-emerald-50/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6"
+                      className="group control-focus relative grid min-w-0 flex-1 items-center gap-3 rounded-[inherit] px-4 py-4 hover:bg-emerald-50/60 focus-visible:bg-emerald-50/60 focus-visible:outline-offset-[-3px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:px-6"
                     >
                       <div className="min-w-0">
                         <h3 id={`${rowId}-location`} className="font-semibold wrap-break-word text-emerald-800 underline decoration-emerald-800/35 underline-offset-4 group-hover:decoration-emerald-800">
@@ -236,6 +242,13 @@ export default async function ShiftsPage({
                       </div>
                       <NavigationPending />
                     </Link>
+                    {shift.waitlist && (
+                      <div className="min-w-0 px-4 pb-4 sm:py-3 sm:pl-0 sm:pr-6">
+                        {shift.waitlist === "join" && <JoinWaitlistButton shiftId={shift.id} location={shift.location} />}
+                        {shift.waitlist === "queued" && <p className="text-sm font-medium text-emerald-900">On waitlist</p>}
+                        {shift.waitlist === "offered" && <Link href={`${details}#shift-signup-action`} className="action-primary">View waitlist offer</Link>}
+                      </div>
+                    )}
                   </li>
                 );
               })}
