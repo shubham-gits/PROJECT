@@ -78,6 +78,7 @@ export default async function ProgramDetailsPage({
           <a href="#shifts-title" className="action-secondary">Shifts</a>
           <a href="#schedule-title" className="action-secondary">Schedule</a>
           <a href="#members-title" className="action-secondary">Members</a>
+          <Link href="/programs/requests" className="action-secondary">Join requests</Link>
         </nav>
       )}
 

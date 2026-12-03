@@ -51,7 +51,10 @@ export function ProgramManager({ programs }: { programs: ManagedProgram[] }) {
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Programs</h1>
-        <ProgramAction kind="create" onSaved={programSaved} />
+        <div className="flex flex-wrap gap-2">
+          <Link href="/programs/requests" className="action-secondary">Join requests</Link>
+          <ProgramAction kind="create" onSaved={programSaved} />
+        </div>
       </div>
 
       <div className="mb-5 mt-7 flex flex-wrap items-center justify-between gap-3">

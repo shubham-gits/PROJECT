@@ -10,6 +10,7 @@ const errorCatalog = {
   },
   NOT_FOUND: { status: 404, message: "The requested item could not be found." },
   ALREADY_A_MEMBER: { status: 409, message: "This volunteer already belongs to the program." },
+  JOIN_REQUEST_EXISTS: { status: 409, message: "You’ve already requested to join this program." },
   MEMBER_HAS_UPCOMING_SIGNUPS: {
     status: 409,
     message: "Cancel this volunteer’s upcoming or in-progress signups in this program before removing them.",

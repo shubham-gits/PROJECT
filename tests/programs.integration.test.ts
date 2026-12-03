@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { POST as archive } from "@/app/api/programs/[programId]/archive/route";
+import { PATCH as reviewJoin, POST as requestJoin } from "@/app/api/programs/[programId]/join-requests/route";
 import { POST as restore } from "@/app/api/programs/[programId]/restore/route";
 import { GET as roster } from "@/app/api/programs/[programId]/roster.csv/route";
 import { PATCH as patch } from "@/app/api/programs/[programId]/route";
@@ -13,6 +14,7 @@ import { requireUser } from "@/server/auth/access";
 import { setSession } from "@/server/auth/session";
 import { getProgram } from "@/server/programs";
 import { connectDatabase, getDb, tx } from "@/server/db";
+import { listProgramDirectory, listProgramJoinRequests } from "@/server/memberships";
 import {
   DELETE as removeMember, GET as listMembers, POST as addMember,
 } from "@/app/api/programs/[programId]/members/route";
@@ -254,6 +256,70 @@ describe.skipIf(!testDatabaseUrl)("Programs with PostgreSQL", () => {
     expect((await duplicate.json()).error.code).toBe("ALREADY_A_MEMBER");
     expect(await (await listMembers(request(path, coordinator), params)).json()).toEqual({ items: [member] });
     expect((await listMembers(request("/api/programs/missing/members", coordinator), context("missing"))).status).toBe(404);
+  });
+
+  test("lets volunteers discover programs and gives them membership only after coordinator approval", async () => {
+    const applicant = await fixtureUser("volunteer", "Join Applicant");
+    const program = await createFixtureProgram("join");
+    const other = await createFixtureProgram("join-other");
+    const path = `/api/programs/${program.id}/join-requests`;
+    const params = context(program.id);
+    const decision = { volunteerId: applicant.id, decision: "approve" };
+    const applicantAccount = await requireUser(request(path, applicant.cookie));
+    const coordinatorAccount = await requireUser(request(path, coordinator));
+    expect((await addMember(request(`/api/programs/${other.id}/members`, coordinator, "POST", { email: applicant.email }), context(other.id))).status).toBe(201);
+    expect((await archive(request(`/api/programs/${other.id}/archive`, coordinator, "POST"), context(other.id))).status).toBe(200);
+    const directory = await listProgramDirectory(applicantAccount);
+    expect(directory).toContainEqual(expect.objectContaining({ id: program.id, joined: false, request_status: null }));
+    expect(directory.some(({ id }) => id === other.id)).toBe(false);
+
+    expect((await requestJoin(request(path, undefined, "POST"), params)).status).toBe(401);
+    expect((await requestJoin(request(path, coordinator, "POST"), params)).status).toBe(403);
+    expect((await requestJoin(request(path, applicant.cookie, "POST"), params)).status).toBe(201);
+    expect((await requestJoin(request(path, applicant.cookie, "POST"), params)).status).toBe(409);
+    expect((await reviewJoin(request(path, applicant.cookie, "PATCH", decision), params)).status).toBe(403);
+    await expect(listProgramJoinRequests(applicantAccount)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(getProgram(applicantAccount, program.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await listProgramDirectory(applicantAccount)).toContainEqual(expect.objectContaining({ id: program.id, request_status: "pending" }));
+    expect(await listProgramJoinRequests(coordinatorAccount)).toContainEqual({
+      program_id: program.id,
+      program_name: program.name,
+      volunteer_id: applicant.id,
+      volunteer_name: "Join Applicant",
+      volunteer_email: applicant.email,
+      other_programs: [{ id: other.id, name: other.name, archived: true }],
+    });
+
+    expect((await reviewJoin(request(path, coordinator, "PATCH", decision), params)).status).toBe(204);
+    expect((await reviewJoin(request(path, coordinator, "PATCH", decision), params)).status).toBe(404);
+    expect((await requestJoin(request(path, applicant.cookie, "POST"), params)).status).toBe(409);
+    expect(await getProgram(applicantAccount, program.id)).toMatchObject({ id: program.id });
+    expect(await listProgramDirectory(applicantAccount)).toContainEqual(expect.objectContaining({ id: program.id, joined: true, request_status: null }));
+    expect((await listProgramJoinRequests(coordinatorAccount)).some(({ program_id }) => program_id === program.id)).toBe(false);
+  });
+
+  test("pauses requests for archived programs and keeps declined volunteers out of the roster", async () => {
+    const program = await createFixtureProgram("decline-join");
+    const path = `/api/programs/${program.id}/join-requests`;
+    const params = context(program.id);
+    const volunteerAccount = await requireUser(request(path, volunteer));
+    const coordinatorAccount = await requireUser(request(path, coordinator));
+    const decision = { volunteerId, decision: "decline" };
+
+    expect((await requestJoin(request(path, volunteer, "POST"), params)).status).toBe(201);
+    expect((await archive(request(`/api/programs/${program.id}/archive`, coordinator, "POST"), params)).status).toBe(200);
+    expect((await requestJoin(request(path, newVolunteer, "POST"), params)).status).toBe(409);
+    expect((await reviewJoin(request(path, coordinator, "PATCH", decision), params)).status).toBe(409);
+    expect((await listProgramJoinRequests(coordinatorAccount)).some(({ program_id }) => program_id === program.id)).toBe(false);
+
+    expect((await restore(request(`/api/programs/${program.id}/restore`, coordinator, "POST"), params)).status).toBe(200);
+    expect((await reviewJoin(request(path, coordinator, "PATCH", decision), params)).status).toBe(204);
+    expect(await listProgramDirectory(volunteerAccount)).toContainEqual(expect.objectContaining({ id: program.id, joined: false, request_status: "declined" }));
+    await expect(getProgram(volunteerAccount, program.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const membersPath = `/api/programs/${program.id}/members`;
+    expect(await (await listMembers(request(membersPath, coordinator), params)).json()).toEqual({ items: [] });
+    expect((await addMember(request(membersPath, coordinator, "POST", { email: volunteerEmail }), params)).status).toBe(201);
+    expect(await listProgramDirectory(volunteerAccount)).toContainEqual(expect.objectContaining({ id: program.id, joined: true, request_status: null }));
   });
 
   test("exports scoped roster hours and safely escapes spreadsheet cells", async () => {
